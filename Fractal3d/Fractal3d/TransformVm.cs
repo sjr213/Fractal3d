@@ -7,9 +7,9 @@ using System;
 public class TransformVm : ViewModelBase
 {
     private readonly FractalParams _fractalParams;
-    private readonly Action<FractalParams> _onParamsChanged;
+    private readonly Action<FractalParams, bool> _onParamsChanged;
 
-    public TransformVm(FractalParams fractalParams, Action<FractalParams> onParamsChanged)
+    public TransformVm(FractalParams fractalParams, Action<FractalParams, bool> onParamsChanged)
     {
         _fractalParams = fractalParams;
         _onParamsChanged = onParamsChanged;
@@ -22,7 +22,7 @@ public class TransformVm : ViewModelBase
         {
             _fractalParams.TransformParams.TranslateX = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -33,7 +33,7 @@ public class TransformVm : ViewModelBase
         {
             _fractalParams.TransformParams.TranslateY = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -44,7 +44,7 @@ public class TransformVm : ViewModelBase
         {
             _fractalParams.TransformParams.TranslateZ = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -55,7 +55,7 @@ public class TransformVm : ViewModelBase
         {
             _fractalParams.TransformParams.RotateX = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -66,7 +66,7 @@ public class TransformVm : ViewModelBase
         {
             _fractalParams.TransformParams.RotateY = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -77,7 +77,7 @@ public class TransformVm : ViewModelBase
         {
             _fractalParams.TransformParams.RotateZ = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -88,7 +88,7 @@ public class TransformVm : ViewModelBase
         {
             _fractalParams.TransformParams.ScaleX = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -99,7 +99,7 @@ public class TransformVm : ViewModelBase
         {
             _fractalParams.TransformParams.ScaleY = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -110,7 +110,7 @@ public class TransformVm : ViewModelBase
         {
             _fractalParams.TransformParams.ScaleZ = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 }

@@ -13,10 +13,10 @@ using System.Windows.Input;
 public class LightingVm : ViewModelBase
 {
     private FractalParams _fractalParams;
-    private readonly Action<FractalParams> _onParamsChanged;
+    private readonly Action<FractalParams, bool> _onParamsChanged;
 
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
-    public LightingVm(FractalParams fractalParams, Action<FractalParams> onParamsChanged)
+    public LightingVm(FractalParams fractalParams, Action<FractalParams, bool> onParamsChanged)
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
     {
         _fractalParams = fractalParams;
@@ -96,7 +96,7 @@ public class LightingVm : ViewModelBase
         {
             _fractalParams.NormalDistance = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -114,7 +114,7 @@ public class LightingVm : ViewModelBase
         {
             _fractalParams.LightComboMode = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -157,7 +157,7 @@ public class LightingVm : ViewModelBase
     {
         _fractalParams.Lights.Add(new Light());
         UpdateLightIndices();
-        _onParamsChanged(_fractalParams);
+        _onParamsChanged(_fractalParams, true);
     }
 
     protected void DeleteLight()
@@ -167,7 +167,7 @@ public class LightingVm : ViewModelBase
             return;
         _fractalParams.Lights.RemoveAt(lightToDelete);
         UpdateLightIndices();
-        _onParamsChanged(_fractalParams);
+        _onParamsChanged(_fractalParams, true);
     }
 
     protected bool CanDeleteLight()
@@ -198,7 +198,7 @@ public class LightingVm : ViewModelBase
             pos.X = value;
             light.Position = pos;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -213,7 +213,7 @@ public class LightingVm : ViewModelBase
             pos.Y = value;
             light.Position = pos;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -228,7 +228,7 @@ public class LightingVm : ViewModelBase
             pos.Z = value;
             light.Position = pos;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -242,7 +242,7 @@ public class LightingVm : ViewModelBase
             color.X = value;
             light.DiffuseColor = color;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -256,7 +256,7 @@ public class LightingVm : ViewModelBase
             color.Y = value;
             light.DiffuseColor = color;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -270,7 +270,7 @@ public class LightingVm : ViewModelBase
             color.Z = value;
             light.DiffuseColor = color;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -281,7 +281,7 @@ public class LightingVm : ViewModelBase
         {
             CurrentLight().DiffusePower = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -295,7 +295,7 @@ public class LightingVm : ViewModelBase
             color.X = value;
             light.SpecularColor = color;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -309,7 +309,7 @@ public class LightingVm : ViewModelBase
             color.Y = value;
             light.SpecularColor = color;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -323,7 +323,7 @@ public class LightingVm : ViewModelBase
             color.Z = value;
             light.SpecularColor = color;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -334,7 +334,7 @@ public class LightingVm : ViewModelBase
         {
             CurrentLight().SpecularPower = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -345,7 +345,7 @@ public class LightingVm : ViewModelBase
         {
             CurrentLight().Shininess = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -356,7 +356,7 @@ public class LightingVm : ViewModelBase
         {
             _fractalParams.AmbientPower = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -375,7 +375,7 @@ public class LightingVm : ViewModelBase
             var light = CurrentLight();
             light.LightType = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -394,7 +394,7 @@ public class LightingVm : ViewModelBase
             var light = CurrentLight();
             light.ReflectionType = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -406,7 +406,7 @@ public class LightingVm : ViewModelBase
             var light = CurrentLight();
             light.UseNormalComponent = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -418,7 +418,7 @@ public class LightingVm : ViewModelBase
             var light = CurrentLight();
             light.DiffuseCorrection = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
     }
 
@@ -494,7 +494,7 @@ public class LightingVm : ViewModelBase
             AmbientPower = _fractalParams.AmbientPower;
             SelectedLightComboMode = _fractalParams.LightComboMode;
             UpdateIsCraneShader();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, true);
         }
         catch (Exception ex)
         {

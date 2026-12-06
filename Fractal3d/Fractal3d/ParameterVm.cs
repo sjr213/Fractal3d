@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Numerics;
 using System.Windows;
 using System.Windows.Input;
@@ -17,7 +16,7 @@ public class ParameterVm : ViewModelBase
 
 #region fields
     private FractalParams _fractalParams;
-    private readonly Action<FractalParams> _onParamsChanged;
+    private readonly Action<FractalParams, bool> _onParamsChanged;
     private ObservableCollection<QuaternionEquationType> _allowedQuatEquations;
     private Visibility _quatEquationVisibility = Visibility.Collapsed;
     private Visibility _constC_Visibility = Visibility.Collapsed;
@@ -43,12 +42,16 @@ public class ParameterVm : ViewModelBase
     public ICommand DefaultFieldsCommand => new RelayCommand(_ => DefaultFields());
     #endregion // fields
 
+    // When parameters change internally because the VM is being constructed we don't what to trigger an auto calculation, so we use this flag to suppress it.
+    private bool _suppressAutoCalculation = false;
+
     #region construction
 
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
-    public ParameterVm(FractalParams fractalParams, Action<FractalParams> paramsChanged)
+    public ParameterVm(FractalParams fractalParams, Action<FractalParams, bool> paramsChanged)
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
     {
+        _suppressAutoCalculation = true;
         _fractalParams = fractalParams;
         _onParamsChanged = paramsChanged;
         IsVisibleChangedCommand = new RelayCommand(param => ExecuteIsVisibleChangedCommand(param is DependencyPropertyChangedEventArgs args ? args : default));
@@ -81,7 +84,8 @@ public class ParameterVm : ViewModelBase
 
         WrapBranches();
         AddBranchCommand = new RelayCommand(_ => AddBranch());
-        DeleteRowCommand = new RelayCommand<BranchVm>(DeleteRow);       
+        DeleteRowCommand = new RelayCommand<BranchVm>(DeleteRow);
+        _suppressAutoCalculation = false;
     }
 
 #endregion // construction
@@ -100,7 +104,7 @@ public class ParameterVm : ViewModelBase
             _fractalParams.ImageSize = size;
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -114,7 +118,7 @@ public class ParameterVm : ViewModelBase
             _fractalParams.ImageSize = size;
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -128,7 +132,7 @@ public class ParameterVm : ViewModelBase
             _fractalParams.DisplaySize = size;
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -142,7 +146,7 @@ public class ParameterVm : ViewModelBase
             _fractalParams.DisplaySize = size;
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -163,7 +167,7 @@ public class ParameterVm : ViewModelBase
             }
             
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -184,7 +188,7 @@ public class ParameterVm : ViewModelBase
             }
             
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -205,7 +209,7 @@ public class ParameterVm : ViewModelBase
             }
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -226,7 +230,7 @@ public class ParameterVm : ViewModelBase
             }
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -247,7 +251,7 @@ public class ParameterVm : ViewModelBase
             }
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -268,7 +272,7 @@ public class ParameterVm : ViewModelBase
             }
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -280,7 +284,7 @@ public class ParameterVm : ViewModelBase
             _fractalParams.Bailout = value;
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -291,7 +295,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.Iterations = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -307,7 +311,7 @@ public class ParameterVm : ViewModelBase
             c4.W = value;
             _fractalParams.C4 = c4;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -323,7 +327,7 @@ public class ParameterVm : ViewModelBase
             c4.X = value;
             _fractalParams.C4 = c4;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -339,7 +343,7 @@ public class ParameterVm : ViewModelBase
             c4.Y = value;
             _fractalParams.C4 = c4;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -355,7 +359,7 @@ public class ParameterVm : ViewModelBase
             c4.Z = value;
             _fractalParams.C4 = c4;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -366,7 +370,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.MaxRaySteps = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -377,7 +381,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.MinRayDistance = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -388,7 +392,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.Distance = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -399,7 +403,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.MaxDistance = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -410,7 +414,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.StepDivisor = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -429,7 +433,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.AimToOrigin = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -451,7 +455,7 @@ public class ParameterVm : ViewModelBase
             UpdateDefaultParametersWhenShaderTypeChanges(_fractalParams.ShaderType, value);
             OnPropertyChanged(String.Empty);
             UpdateQuatEquationAndShaderSceneTypeVisibility();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -470,7 +474,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.SceneType = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -481,7 +485,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.DistanceScale = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -492,7 +496,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.ColorBase = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -505,7 +509,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.RenderShadows = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -516,7 +520,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.EscapeThreshold = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -533,7 +537,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.BackgroundColor = Color.FromArgb(bValue, _fractalParams.BackgroundColor.R, _fractalParams.BackgroundColor.G, _fractalParams.BackgroundColor.B);
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -549,7 +553,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.BackgroundColor = Color.FromArgb(_fractalParams.BackgroundColor.A, bValue, _fractalParams.BackgroundColor.G, _fractalParams.BackgroundColor.B);
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -565,7 +569,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.BackgroundColor = Color.FromArgb(_fractalParams.BackgroundColor.A, _fractalParams.BackgroundColor.R, bValue, _fractalParams.BackgroundColor.B);
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -581,7 +585,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.BackgroundColor = Color.FromArgb(_fractalParams.BackgroundColor.A, _fractalParams.BackgroundColor.R, _fractalParams.BackgroundColor.G, bValue);
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -605,7 +609,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.LightingOnZeroIndex = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -624,7 +628,7 @@ public class ParameterVm : ViewModelBase
                 _fractalParams.MinStretchDistance = value;
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -643,7 +647,7 @@ public class ParameterVm : ViewModelBase
                 _fractalParams.MaxStretchDistance = value;
 
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation  );
         }
     }
 
@@ -656,7 +660,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.QuatEquation = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -667,7 +671,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.LSystemRadius = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -678,7 +682,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.LSystemRadiusAttenuation = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -698,7 +702,7 @@ public class ParameterVm : ViewModelBase
             _fractalParams.IfsEquation = value;
             OnPropertyChanged();
             UpdateQuatEquationAndShaderSceneTypeVisibility();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -709,7 +713,7 @@ public class ParameterVm : ViewModelBase
         {
             _fractalParams.IfsScale = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -722,7 +726,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.IfsAbs = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -749,7 +753,7 @@ public class ParameterVm : ViewModelBase
             ifsC.X = value;
             _fractalParams.IfsC = ifsC;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -764,7 +768,7 @@ public class ParameterVm : ViewModelBase
             ifsC.Y = value;
             _fractalParams.IfsC = ifsC;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -779,7 +783,7 @@ public class ParameterVm : ViewModelBase
             ifsC.Z = value;
             _fractalParams.IfsC = ifsC;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -808,7 +812,7 @@ public class ParameterVm : ViewModelBase
                 return;
             _fractalParams.LSystemBranchColoringMode = value;
             OnPropertyChanged();
-            _onParamsChanged(_fractalParams);
+            _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
         }
     }
 
@@ -944,6 +948,7 @@ public class ParameterVm : ViewModelBase
     {
         if (e.NewValue != null && (bool)e.NewValue)
         {
+            _suppressAutoCalculation = true;
             ImageWidth = _fractalParams.ImageSize.Width;
             ImageHeight = _fractalParams.ImageSize.Height;
             DisplayWidth = _fractalParams.ImageSize.Width;
@@ -968,6 +973,7 @@ public class ParameterVm : ViewModelBase
             Transform2 = new TransformVm2(_fractalParams, _fractalParams.IfsTransform2, _onParamsChanged);
             SelectedIfsEquationType = _fractalParams.IfsEquation;
             SelectedLSystemBranchColoringMode = _fractalParams.LSystemBranchColoringMode;
+            _suppressAutoCalculation = false;
         }
     }
 
@@ -982,7 +988,7 @@ public class ParameterVm : ViewModelBase
         OnPropertyChanged(nameof(IfsCx));
         OnPropertyChanged(nameof(IfsCy));
         OnPropertyChanged(nameof(IfsCz));
-        _onParamsChanged(_fractalParams);
+        _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
     }
 
     private void AddBranch()
@@ -1004,7 +1010,7 @@ public class ParameterVm : ViewModelBase
         _fractalParams = FractalParams.MakeDefaultParams(_fractalParams);
         WrapBranches();
         OnPropertyChanged(String.Empty);
-        _onParamsChanged(_fractalParams);
+        _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
     }
 
 #endregion // handlers
@@ -1097,7 +1103,7 @@ public class ParameterVm : ViewModelBase
     {
         var branches = BranchUtil.UnwrapBranches(LSystemBranches);
         _fractalParams.LSystemBranches = branches;
-        _onParamsChanged(_fractalParams);
+        _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
     }
 
     private void OnUsersCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)

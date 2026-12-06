@@ -444,7 +444,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             Calculate();
     }
 
-    private void OnParamsChanged(FractalParams fractalParams)
+    private void OnParamsChanged(FractalParams fractalParams, bool autoCalculate)
     {
         _fractalParams = fractalParams;
         ClearFractalRange();
@@ -454,7 +454,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         if (LightingViewModel != null)
             LightingViewModel.SetFractalParams(_fractalParams);
 
-        if (SelectedViewMode == ViewModes.Temp)
+        if (SelectedViewMode == ViewModes.Temp && autoCalculate)
             Calculate();
     }
 
