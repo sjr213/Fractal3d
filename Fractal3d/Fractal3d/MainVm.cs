@@ -21,6 +21,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using MsOpenFolderDialog = Microsoft.Win32.OpenFolderDialog;
 
 internal class FractalRange
 {
@@ -83,6 +84,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         _cancelCommand = new RelayCommand(_ => OnCancel(), _ => true);  // This should only be visible when calculating because it's in the progress Stack panel
         _applyRectCommand = new RelayCommand(_ => OnApplyRect());
         _defaultParametersCommand = new RelayCommand(_ => OnDefaultParameters());
+        _runLightsCommand = new RelayCommand(_ => OnRunLights());
         AddToQueueCommand = new RelayCommand(_ => OnAddToQueue());
         MakePaletteViewModel();
         ImageViewModel = new ImageVm(_fractalParams, new BitmapImage(), SetSelectionRect);
@@ -204,7 +206,12 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
     public ICommand ApplyRectCommand => _applyRectCommand;
 
     private readonly RelayCommand _defaultParametersCommand;
+
+    private readonly RelayCommand _runLightsCommand;
+
     public ICommand DefaultParametersCommand => _defaultParametersCommand;
+
+    public ICommand RunLightsCommand => _runLightsCommand;
 
     // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public RelayCommand AddToQueueCommand { get; }
@@ -1435,6 +1442,45 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         _isDirty = dirty;
         if(dirty)
             FileName = string.Empty;
+    }
+
+    private void OnRunLights()
+    {
+        if (SelectedViewMode != ViewModes.Queue)
+            return;
+
+            var dialog = new MsOpenFolderDialog
+        {
+            Title = "Select a Folder with Lights",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            Multiselect = false // Set to true to allow selecting multiple folders
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            string selectedFolder = dialog.FolderName;
+            if (Directory.Exists(selectedFolder))
+            {
+                var files = Directory.EnumerateFiles(selectedFolder, "*.lights", SearchOption.TopDirectoryOnly);
+                
+                RunLights(files);
+            }
+        }
+    }
+
+    private void RunLights(IEnumerable<string> lightFiles)
+    {
+        var fractalParamsCopy = (FractalParams)_fractalParams.Clone();
+        foreach (var lightFile in lightFiles)
+        {
+            // Load lights from file
+            var (success, newFractalParams) = LightUtilities.LoadLightsFromFile(fractalParamsCopy, lightFile);
+            if (success)
+            {
+                _fractalParams = newFractalParams;
+                Calculate();
+            }
+        }
     }
 
     #endregion
