@@ -74,17 +74,17 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
     public MainVm(string fileName)
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
     {
-        _calculateCommand = new RelayCommand(_ => Calculate(), _ => CanCalculate());
-        _saveAllCommand = new RelayCommand(_ => OnSaveAll(), _ => CanSaveAll());
-        _saveOneCommand = new RelayCommand(_ => OnSaveOne(), _ => _fractalResult != null);
-        _saveImageCommand = new RelayCommand(_ => OnSaveImage(), _ => _fractalResult != null);
-        _deleteCommand = new RelayCommand(_ => OnDelete(), _ => _fractalResult != null);
-        _deleteMostCommand = new RelayCommand(_ => OnDeleteMost(), _ => CanDeleteMost());
-        _openCommand = new AsyncCommand(OnOpen, () => true, OnOpenFileError);
-        _cancelCommand = new RelayCommand(_ => OnCancel(), _ => true);  // This should only be visible when calculating because it's in the progress Stack panel
-        _applyRectCommand = new RelayCommand(_ => OnApplyRect());
-        _defaultParametersCommand = new RelayCommand(_ => OnDefaultParameters());
-        _runLightsCommand = new RelayCommand(_ => OnRunLights());
+        CalculateCommand = new RelayCommand(_ => Calculate(), _ => CanCalculate());
+        SaveAllCommand = new RelayCommand(_ => OnSaveAll(), _ => CanSaveAll());
+        SaveOneCommand = new RelayCommand(_ => OnSaveOne(), _ => _fractalResult != null);
+        SaveImageCommand = new RelayCommand(_ => OnSaveImage(), _ => _fractalResult != null);
+        DeleteCommand = new RelayCommand(_ => OnDelete(), _ => _fractalResult != null);
+        DeleteMostCommand = new RelayCommand(_ => OnDeleteMost(), _ => CanDeleteMost());
+        OpenCommand = new AsyncCommand(OnOpen, () => true, OnOpenFileError);
+        CancelCommand = new RelayCommand(_ => OnCancel(), _ => true);  // This should only be visible when calculating because it's in the progress Stack panel
+        ApplyRectCommand = new RelayCommand(_ => OnApplyRect());
+        DefaultParametersCommand = new RelayCommand(_ => OnDefaultParameters());
+        RunLightsCommand = new RelayCommand(_ => OnRunLights());
         AddToQueueCommand = new RelayCommand(_ => OnAddToQueue());
         MakePaletteViewModel();
         ImageViewModel = new ImageVm(_fractalParams, new BitmapImage(), SetSelectionRect);
@@ -135,15 +135,15 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 #pragma warning restore CS4014 // Because this call is not awaited, execution of the current method continues before the call is completed
     }
 
-    public void Dispose()
-    {
-        Dispose(true);
-    }
-
     private void AddMovieVm()
     {
         MovieViewModel = new MovieVm();
         _movieVmObserver = MovieViewModel.Subscribe(this);
+    }
+
+    public void Dispose()
+    {
+        Dispose(true);
     }
 
     private void Dispose(bool disposing)
@@ -177,44 +177,78 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
     #region Commands
 
-    
-    private readonly RelayCommand _calculateCommand;   
-    public ICommand CalculateCommand => _calculateCommand;
+   
+    public ICommand CalculateCommand { get; init; }
 
-    private readonly RelayCommand _saveAllCommand;
-    public ICommand SaveAllCommand => _saveAllCommand;
+    public ICommand SaveAllCommand { get; init; }
 
-    private readonly RelayCommand _saveOneCommand;
-    public ICommand SaveOneCommand => _saveOneCommand;
+    public ICommand SaveOneCommand { get; init; }
 
-    private readonly RelayCommand _saveImageCommand;
-    public ICommand SaveImageCommand => _saveImageCommand;
+    public ICommand SaveImageCommand { get; init; }
 
-    private readonly RelayCommand _deleteCommand;
-    public ICommand DeleteCommand => _deleteCommand;
+    public ICommand DeleteCommand { get; init; }
 
-    private readonly RelayCommand _deleteMostCommand;
-    public ICommand DeleteMostCommand => _deleteMostCommand;
+    public ICommand DeleteMostCommand { get; init; }
 
-    private readonly AsyncCommand _openCommand;
-    public ICommand OpenCommand => _openCommand;
+    public ICommand OpenCommand { get; init; }
 
-    private readonly RelayCommand _cancelCommand;
-    public ICommand CancelCommand => _cancelCommand;
+    public ICommand CancelCommand { get; init; }
 
-    private readonly RelayCommand _applyRectCommand;
-    public ICommand ApplyRectCommand => _applyRectCommand;
+    public ICommand ApplyRectCommand { get; init; }
 
-    private readonly RelayCommand _defaultParametersCommand;
+    public ICommand DefaultParametersCommand { get; init; }
 
-    private readonly RelayCommand _runLightsCommand;
-
-    public ICommand DefaultParametersCommand => _defaultParametersCommand;
-
-    public ICommand RunLightsCommand => _runLightsCommand;
+    public ICommand RunLightsCommand { get; init; }
 
     // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public RelayCommand AddToQueueCommand { get; }
+
+    #endregion
+
+    #region VisibilityProperties
+
+    private Visibility _progressVisibility = Visibility.Collapsed;
+    public Visibility ProgressVisibility
+    {
+        get => _progressVisibility;
+        set => SetProperty(ref _progressVisibility, value);
+    }
+
+    private Visibility _paletteVisibility = Visibility.Visible;
+    public Visibility PaletteVisibility
+    {
+        get => _paletteVisibility;
+        set => SetProperty(ref _paletteVisibility, value);
+    }
+
+    private Visibility _applyRectVisibility = Visibility.Collapsed;
+    public Visibility ApplyRectVisibility
+    {
+        get => _applyRectVisibility;
+        set => SetProperty(ref _applyRectVisibility, value);
+    }
+
+    private Visibility _imageViewVisibility = Visibility.Visible;
+    public Visibility ImageViewVisibility
+    {
+        get => _imageViewVisibility;
+        set => SetProperty(ref _imageViewVisibility, value);
+    }
+
+    private Visibility _movieViewVisibility = Visibility.Collapsed;
+    public Visibility MovieViewVisibility
+    {
+        get => _movieViewVisibility;
+        set => SetProperty(ref _movieViewVisibility, value);
+    }
+
+    private Visibility _queueVisibility = Visibility.Visible;
+
+    public Visibility QueueVisibility
+    {
+        get => _queueVisibility;
+        set => SetProperty(ref _queueVisibility, value);
+    }
 
     #endregion
 
@@ -278,20 +312,6 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         set => SetProperty(ref _movieVm, value);
     }
 
-    private Visibility _progressVisibility = Visibility.Collapsed;
-    public Visibility ProgressVisibility
-    {
-        get => _progressVisibility;
-        set => SetProperty(ref _progressVisibility, value);
-    }
-
-    private Visibility _paletteVisibility = Visibility.Visible;
-    public Visibility PaletteVisibility
-    {
-        get => _paletteVisibility;
-        set => SetProperty(ref _paletteVisibility, value);
-    }
-
     private double _percentProgress;
     public double PercentProgress
     {
@@ -350,13 +370,6 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         set => SetProperty(ref _fractalResults, value);
     }
 
-    private Visibility _applyRectVisibility = Visibility.Collapsed;
-    public Visibility ApplyRectVisibility
-    {
-        get => _applyRectVisibility;
-        set => SetProperty(ref _applyRectVisibility, value);
-    }
-
     private ObservableCollection<ViewModes> _allowedViewModes;
     public ObservableCollection<ViewModes> AllowedViewModes
     {
@@ -375,6 +388,15 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             {
                 ImageViewVisibility = Visibility.Collapsed;
                 MovieViewVisibility = Visibility.Visible;
+                QueueVisibility = Visibility.Collapsed;
+            }
+            else if(_selectedViewMode == ViewModes.Queue)
+            {
+                ShowMovie = false;
+                StopMovie();
+                ImageViewVisibility = Visibility.Visible;
+                MovieViewVisibility = Visibility.Collapsed;
+                QueueVisibility = Visibility.Visible;
             }
             else
             {
@@ -382,31 +404,10 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
                 StopMovie();
                 ImageViewVisibility = Visibility.Visible;
                 MovieViewVisibility = Visibility.Collapsed;
+                QueueVisibility = Visibility.Collapsed;
             }
             OnPropertyChanged();
             OnMovieChanged(new MovieChangedEventArgs() { ChangeType = MovieChangeType.ImageCountChange });
-        }
-    }
-
-    private Visibility _imageViewVisibility = Visibility.Visible;
-    public Visibility ImageViewVisibility
-    {
-        get => _imageViewVisibility;
-        set
-        {
-            _imageViewVisibility = value;
-            OnPropertyChanged();
-        }
-    }
-
-    private Visibility _movieViewVisibility = Visibility.Collapsed;
-    public Visibility MovieViewVisibility
-    {
-        get => _movieViewVisibility;
-        set
-        {
-            _movieViewVisibility = value;
-            OnPropertyChanged();
         }
     }
 
@@ -1452,7 +1453,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             var dialog = new MsOpenFolderDialog
         {
             Title = "Select a Folder with Lights",
-            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments),
             Multiselect = false // Set to true to allow selecting multiple folders
         };
 
