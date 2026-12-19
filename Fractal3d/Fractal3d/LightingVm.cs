@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Input;
@@ -13,10 +14,10 @@ using System.Windows.Input;
 public class LightingVm : ViewModelBase
 {
     private FractalParams _fractalParams;
-    private readonly Action<FractalParams, bool> _onParamsChanged;
+    private readonly Func<FractalParams, bool, Task> _onParamsChanged;
 
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
-    public LightingVm(FractalParams fractalParams, Action<FractalParams, bool> onParamsChanged)
+    public LightingVm(FractalParams fractalParams, Func<FractalParams, bool, Task> onParamsChanged)
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
     {
         _fractalParams = fractalParams;

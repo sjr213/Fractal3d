@@ -1,14 +1,15 @@
 ﻿namespace Fractal3d;
 
 using FractureCommonLib;
+using System.Threading.Tasks;   
 
 public interface IColorPointVmParent
 {
-    void UpdateRectItem(ColorPoint cp, int index);
+    Task UpdateRectItem(ColorPoint cp, int index);
 
     bool CanAdd(double colorPosition);
 
-    void AddRectItem(ColorPoint cp);
+    Task AddRectItem(ColorPoint cp);
 
-    void DeleteRectItem(int index);
+    Task DeleteRectItem(int index);
 }

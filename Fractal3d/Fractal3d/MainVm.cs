@@ -74,7 +74,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
     public MainVm(string fileName)
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
     {
-        CalculateCommand = new RelayCommand(_ => Calculate(), _ => CanCalculate());
+        CalculateCommand = new RelayCommand(async _ => await Calculate(), _ => CanCalculate());
         SaveAllCommand = new RelayCommand(_ => OnSaveAll(), _ => CanSaveAll());
         SaveOneCommand = new RelayCommand(_ => OnSaveOne(), _ => _fractalResult != null);
         SaveImageCommand = new RelayCommand(_ => OnSaveImage(), _ => _fractalResult != null);
@@ -84,7 +84,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         CancelCommand = new RelayCommand(_ => OnCancel(), _ => true);  // This should only be visible when calculating because it's in the progress Stack panel
         ApplyRectCommand = new RelayCommand(_ => OnApplyRect());
         DefaultParametersCommand = new RelayCommand(_ => OnDefaultParameters());
-        RunLightsCommand = new RelayCommand(_ => OnRunLights());
+        RunLightsCommand = new RelayCommand(async _ => await OnRunLights());
         AddToQueueCommand = new RelayCommand(_ => OnAddToQueue());
         MakePaletteViewModel();
         ImageViewModel = new ImageVm(_fractalParams, new BitmapImage(), SetSelectionRect);
@@ -444,15 +444,15 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         return AreParametersValid();
     }
 
-    private void OnPaletteChanged(Palette palette)
+    private async Task OnPaletteChangedAsync(Palette palette)
     {
         _fractalParams.Palette = palette;
 
         if (SelectedViewMode == ViewModes.Temp)
-            Calculate();
+            await Calculate();
     }
 
-    private void OnParamsChanged(FractalParams fractalParams, bool autoCalculate)
+    private async Task OnParamsChanged(FractalParams fractalParams, bool autoCalculate)
     {
         _fractalParams = fractalParams;
         ClearFractalRange();
@@ -463,7 +463,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             LightingViewModel.SetFractalParams(_fractalParams);
 
         if (SelectedViewMode == ViewModes.Temp && autoCalculate)
-            Calculate();
+            await Calculate();
     }
 
     private bool CanSaveAll()
@@ -759,12 +759,12 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         _cancelSource.Cancel();
     }
 
-    private void OnDisplayInfoChanged(DisplayInfo displayInfo)
+    private async Task OnDisplayInfoChanged(DisplayInfo displayInfo)
     {
         _fractalParams.ColorInfo = displayInfo;
 
         if (SelectedViewMode == ViewModes.Temp)
-            Calculate();
+            await Calculate();
     }
 
     private FractalResultVm? _selectedFractalResult;
@@ -836,7 +836,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
     #region Methods
 
-    private async void Calculate()
+    private async Task Calculate()
     {
         _movieBitmaps = new List<Bitmap>();
         
@@ -961,6 +961,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
             SetDirty(true);
         }
+        CommandManager.InvalidateRequerySuggested();
     }
 
     private void DisplayImage(FractalResult result)
@@ -1187,7 +1188,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
     private void MakePaletteViewModel()
     {
-        PaletteViewModel = new PaletteVm(_fractalParams.Palette, OnPaletteChanged, _fractalParams.ColorInfo);
+        PaletteViewModel = new PaletteVm(_fractalParams.Palette, OnPaletteChangedAsync, _fractalParams.ColorInfo);
     }
 
     private bool AreFractalParametersValid()
@@ -1445,7 +1446,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             FileName = string.Empty;
     }
 
-    private void OnRunLights()
+    private async Task OnRunLights()
     {
         if (SelectedViewMode != ViewModes.Queue)
             return;
@@ -1464,12 +1465,12 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             {
                 var files = Directory.EnumerateFiles(selectedFolder, "*.lights", SearchOption.TopDirectoryOnly);
                 
-                RunLights(files);
+                await RunLights(files);
             }
         }
     }
 
-    private void RunLights(IEnumerable<string> lightFiles)
+    private async Task RunLights(IEnumerable<string> lightFiles)
     {
         var fractalParamsCopy = (FractalParams)_fractalParams.Clone();
         foreach (var lightFile in lightFiles)
@@ -1479,7 +1480,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             if (success)
             {
                 _fractalParams = newFractalParams;
-                Calculate();
+                await Calculate();
             }
         }
     }

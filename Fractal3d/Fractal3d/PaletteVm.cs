@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Forms;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 using System.Windows.Controls;
+using System.Threading.Tasks;
 
 namespace Fractal3d
 {
@@ -19,7 +20,7 @@ namespace Fractal3d
         #region fields
 
         private Palette _palette;
-        private readonly Action<Palette> _onPaletteChanged;
+        private readonly Func<Palette, Task> _onPaletteChanged;
         private readonly List<Palette> _oldPalettes = new();
         private int _paletteIndex = -1;
         private DisplayInfo _displayInfo;
@@ -48,7 +49,7 @@ namespace Fractal3d
         #region construction
 
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
-        public PaletteVm(Palette palette, Action<Palette> paletteChanged, DisplayInfo displayInfo)
+        public PaletteVm(Palette palette, Func<Palette, Task> paletteChanged, DisplayInfo displayInfo)
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
         {
             PalettePath = RegistryUtil.ReadStringFromRegistry(RegistryUtil.PalettePathKey);
@@ -57,10 +58,10 @@ namespace Fractal3d
             AddPalette(palette);
             _onPaletteChanged = paletteChanged;
             _saveCommand = new RelayCommand(_ => OnSave(), _ => true);
-            _openCommand = new RelayCommand(_ => OnOpen(), _ => true);
-            _loadPaletteCommand = new RelayCommand(_ => OnLoadPalette(), _ => CanLoadPalette());
-            _undoPaletteCommand = new RelayCommand(_ => OnUndoPalette(), _ => CanUndoPalette());
-            _redoPaletteCommand = new RelayCommand(_ => OnRedoPalette(), _ => CanRedoPalette());
+            _openCommand = new RelayCommand(async _ => await OnOpen(), _ => true);
+            _loadPaletteCommand = new RelayCommand(async _ => await OnLoadPalette(), _ => CanLoadPalette());
+            _undoPaletteCommand = new RelayCommand(async _ => await OnUndoPalette(), _ => CanUndoPalette());
+            _redoPaletteCommand = new RelayCommand(async _ => await OnRedoPalette(), _ => CanRedoPalette());
             _changePathCommand = new RelayCommand(_ => OnChangePath(), _ => true);
             ColorPointViewModel = new ColorPointVm(this);
             CreatePaletteImage();
@@ -147,7 +148,7 @@ namespace Fractal3d
             return null;
         }
 
-        private void UpdatePins()
+        private async Task UpdatePins()
         {
             List<ColorPoint> pts = new();
             foreach (var item in _items)
@@ -160,7 +161,7 @@ namespace Fractal3d
             AddPalette(newPalette);
             CreatePaletteImage();
             CreateRectItems();
-            _onPaletteChanged(_palette);
+            await _onPaletteChanged(_palette);
         }
 
         private void OnSave()
@@ -185,7 +186,7 @@ namespace Fractal3d
             }
         }
 
-        private void OnOpen()
+        private async Task OnOpen()
         {
             Microsoft.Win32.OpenFileDialog openFileDialog = new Microsoft.Win32.OpenFileDialog
             {
@@ -206,7 +207,7 @@ namespace Fractal3d
                         CreatePaletteImage();
                         CreateRectItems();
                         CreateTicItems();           // might not be necessary
-                        _onPaletteChanged(_palette);
+                        await _onPaletteChanged(_palette);
                     }
                 }
                 catch (Exception ex)
@@ -216,7 +217,7 @@ namespace Fractal3d
             }
         }
 
-        private void OnLoadPalette()
+        private async Task OnLoadPalette()
         {
             if (SelectedPalette == null)
                 return;
@@ -229,7 +230,7 @@ namespace Fractal3d
             CreatePaletteImage();
             CreateRectItems();
             CreateTicItems();
-            _onPaletteChanged(_palette);
+            await _onPaletteChanged(_palette);
         }
 
         private bool CanLoadPalette()
@@ -255,7 +256,7 @@ namespace Fractal3d
             _mousePosX = canvasPos.X / canvas.Width;
         }
 
-        private void OnUndoPalette()
+        private async Task OnUndoPalette()
         {
             if (_paletteIndex <= 0)
                 return;
@@ -264,7 +265,7 @@ namespace Fractal3d
 
             CreatePaletteImage();
             CreateRectItems();
-            _onPaletteChanged(_palette);
+            await _onPaletteChanged(_palette);
         }
 
         private bool CanUndoPalette()
@@ -272,7 +273,7 @@ namespace Fractal3d
             return _paletteIndex < _oldPalettes.Count && _paletteIndex > 0;
         }
 
-        private void OnRedoPalette()
+        private async Task OnRedoPalette()
         {
             if (_paletteIndex > _oldPalettes.Count - 2)
                 return;
@@ -281,7 +282,7 @@ namespace Fractal3d
 
             CreatePaletteImage();
             CreateRectItems();
-            _onPaletteChanged(_palette);
+            await _onPaletteChanged(_palette);
         }
 
         private bool CanRedoPalette()
@@ -517,14 +518,14 @@ namespace Fractal3d
         #region IColorPointParent
 
         // This does not save the old palette
-        public void UpdateRectItem(ColorPoint cp, int index)
+        public async Task UpdateRectItem(ColorPoint cp, int index)
         {
             for (int i = 0; i < _items.Count; i++)
             {
                 if (i == index)
                 {
                     _items[i].SetColorPoint(cp);
-                    UpdatePins();
+                    await UpdatePins();
                     return;
                 }
             }
@@ -538,7 +539,7 @@ namespace Fractal3d
             return true;
         }
 
-        public void AddRectItem(ColorPoint cp)
+        public async Task AddRectItem(ColorPoint cp)
         {
             var newPalette = (Palette)_palette.Clone();
             newPalette.NumberOfColors = _palette.NumberOfColors;
@@ -553,12 +554,12 @@ namespace Fractal3d
 
             CreatePaletteImage();
             CreateRectItems();
-            _onPaletteChanged(_palette);
+            await _onPaletteChanged(_palette);
 
             _colorPointVm.PinNumber = null;
         }
 
-        public void DeleteRectItem(int index)
+        public async Task DeleteRectItem(int index)
         {
             var pts = _items.Where((_, i) => i != index).Select(RectItem.GetColorPoint).ToList();
             var newPalette = PaletteFactory.CreatePaletteFromPins(_palette.NumberOfColors, pts);
@@ -567,7 +568,7 @@ namespace Fractal3d
 
             CreatePaletteImage();
             CreateRectItems();
-            _onPaletteChanged(_palette);
+            await _onPaletteChanged(_palette);
 
             _colorPointVm.PinNumber = null;
         }

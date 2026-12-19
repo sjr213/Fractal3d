@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.ObjectModel;
+using System.Threading.Tasks;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -19,7 +20,7 @@ public class RectItem : ViewModelBase, IComparable<RectItem>
     public const int CanvasLeft = 0;
     public const int CanvasRight = 1000;
 
-    public RectItem(ObservableCollection<RectItem> parent, Action updatePins, Action<RectItem?> selectRectItem, double canvasWidth)
+    public RectItem(ObservableCollection<RectItem> parent, Func<Task> updatePins, Action<RectItem?> selectRectItem, double canvasWidth)
     {
         _parent = parent;
         _updatePins = updatePins;
@@ -27,22 +28,22 @@ public class RectItem : ViewModelBase, IComparable<RectItem>
         _canvasWidth = canvasWidth;
 
 #pragma warning disable CS8604 // Possible null reference argument.
-        MoveCommand = new RelayCommand(param => ExecuteMouseMove(param as MouseEventArgs));
+        MoveCommand = new RelayCommand(async param => await ExecuteMouseMove(param as MouseEventArgs));
         LeftMouseDownCommand = new RelayCommand(param => ExecuteLeftMouseDown(param as MouseEventArgs));
-        LeftMouseUpCommand = new RelayCommand(_ => ExecuteLeftMouseUp());
-        LeaveCommand = new RelayCommand(_ => ExecuteMouseLeaveCommand());
+        LeftMouseUpCommand = new RelayCommand(async _ => await ExecuteLeftMouseUp());
+        LeaveCommand = new RelayCommand(async _ => await ExecuteMouseLeaveCommand());
 #pragma warning restore CS8604 // Possible null reference argument.
     }
 
     readonly ObservableCollection<RectItem> _parent;
-    private readonly Action _updatePins;
+    private readonly Func<Task> _updatePins;
     private readonly Action<RectItem?> _selectRectItem;
 
     private double _canvasX;
     private bool _rectCaptured;
     private readonly double _canvasWidth;
 
-    public static RectItem MakeColorRect(ColorPoint pt, ObservableCollection<RectItem> parent, Action updatePins, Action<RectItem?> selectRectItem, double canvasWidth)
+    public static RectItem MakeColorRect(ColorPoint pt, ObservableCollection<RectItem> parent, Func<Task> updatePins, Action<RectItem?> selectRectItem, double canvasWidth)
     {
         int pos = (int)(pt.Position * canvasWidth);
 
@@ -175,7 +176,7 @@ public class RectItem : ViewModelBase, IComparable<RectItem>
 
     public RelayCommand MoveCommand { get; }
 
-    private void ExecuteMouseMove(MouseEventArgs e)
+    private async Task ExecuteMouseMove(MouseEventArgs e)
     {
         if (_rectCaptured == false)
             return;
@@ -210,7 +211,7 @@ public class RectItem : ViewModelBase, IComparable<RectItem>
         _canvasX = canvasPos.X;
 
         if(_rectCaptured == false)
-            _updatePins();
+            await _updatePins();
     }
 
     public RelayCommand LeftMouseDownCommand { get; }
@@ -227,11 +228,11 @@ public class RectItem : ViewModelBase, IComparable<RectItem>
 
     public RelayCommand LeftMouseUpCommand { get; }
 
-    private void ExecuteLeftMouseUp()
+    private async Task ExecuteLeftMouseUp()
     {
         if (_rectCaptured)
         {
-            _updatePins();
+            await _updatePins();
             _selectRectItem(this);
         }
         
@@ -240,11 +241,11 @@ public class RectItem : ViewModelBase, IComparable<RectItem>
 
     public RelayCommand LeaveCommand { get; }
 
-    private void ExecuteMouseLeaveCommand()
+    private async Task ExecuteMouseLeaveCommand()
     {
         if (_rectCaptured)
         {
-            _updatePins();
+            await _updatePins();
             _selectRectItem(this);
         }
 

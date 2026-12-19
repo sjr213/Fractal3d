@@ -5,6 +5,7 @@ namespace Fractal3d;
 using BasicWpfLibrary;
 using FractureCommonLib;
 using System;
+using System.Threading.Tasks;
 using System.Windows;
 
 public class DisplayInfoVm : ViewModelBase
@@ -12,9 +13,9 @@ public class DisplayInfoVm : ViewModelBase
     private const double DoubleTolerance = 1e-4;
 
     private readonly DisplayInfo _displayInfo;
-    private readonly Action<DisplayInfo> _onDisplayInfoChanged;
+    private readonly Func<DisplayInfo, Task> _onDisplayInfoChanged;
 
-    public DisplayInfoVm(DisplayInfo displayInfo, Action<DisplayInfo> displayInfoChanged)
+    public DisplayInfoVm(DisplayInfo displayInfo, Func<DisplayInfo, Task> displayInfoChanged)
     {
         _displayInfo = displayInfo;
         _onDisplayInfoChanged = displayInfoChanged;

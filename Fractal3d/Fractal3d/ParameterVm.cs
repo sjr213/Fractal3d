@@ -8,6 +8,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Drawing;
 using System.Numerics;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 
@@ -16,7 +17,7 @@ public class ParameterVm : ViewModelBase
 
 #region fields
     private FractalParams _fractalParams;
-    private readonly Action<FractalParams, bool> _onParamsChanged;
+    private readonly Func<FractalParams, bool, Task> _onParamsChanged;
     private ObservableCollection<QuaternionEquationType> _allowedQuatEquations;
     private Visibility _quatEquationVisibility = Visibility.Collapsed;
     private Visibility _constC_Visibility = Visibility.Collapsed;
@@ -48,7 +49,7 @@ public class ParameterVm : ViewModelBase
     #region construction
 
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
-    public ParameterVm(FractalParams fractalParams, Action<FractalParams, bool> paramsChanged)
+    public ParameterVm(FractalParams fractalParams, Func<FractalParams, bool, Task> paramsChanged)
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
     {
         _suppressAutoCalculation = true;

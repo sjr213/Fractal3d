@@ -3,13 +3,14 @@
 using BasicWpfLibrary;
 using ImageCalculator;
 using System;
+using System.Threading.Tasks;
 
 public class TransformVm : ViewModelBase
 {
     private readonly FractalParams _fractalParams;
-    private readonly Action<FractalParams, bool> _onParamsChanged;
+    private readonly Func<FractalParams, bool, Task> _onParamsChanged;
 
-    public TransformVm(FractalParams fractalParams, Action<FractalParams, bool> onParamsChanged)
+    public TransformVm(FractalParams fractalParams, Func<FractalParams, bool, Task> onParamsChanged)
     {
         _fractalParams = fractalParams;
         _onParamsChanged = onParamsChanged;
