@@ -5,7 +5,6 @@ using FractureCommonLib;
 using ImageCalculator;
 using ImageCalculator.Movie;
 using Newtonsoft.Json;
-using System.Windows;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -16,8 +15,10 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
@@ -47,6 +48,9 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
     private readonly Parallel_IFS_Factory _IFS_Factory = new();
     private FractalParams _fractalParams = new(FractalParams.MakeLights()) { Palette = PaletteFactory.CreateStandardPalette(NumberOfColors) };
     private FractalResult? _fractalResult;
+
+    private readonly Subject<FractalParams> _paramsChangedSubject = new();
+    private IObservable<FractalParams> ParamsChangedObservable => _paramsChangedSubject;
     private bool _isDisposed;
     private readonly IDisposable? _progressSubject;
     private readonly IDisposable? _progressCraneShaderSubject;
@@ -90,7 +94,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         ImageViewModel = new ImageVm(_fractalParams, new BitmapImage(), SetSelectionRect);
         ParameterViewModel = new ParameterVm(_fractalParams, OnParamsChanged);
         UpdateMovieParams();
-        MovieParamViewModel = new MovieParamVm(_movieParams, _fractalParams, this);
+        MovieParamViewModel = new MovieParamVm(_movieParams, _fractalParams, this, ParamsChangedObservable);
         AddMovieVm();
         LightingViewModel = new LightingVm(_fractalParams, OnParamsChanged);
         TransformViewModel = new TransformVm(_fractalParams, OnParamsChanged);
@@ -139,6 +143,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
     {
         MovieViewModel = new MovieVm();
         _movieVmObserver = MovieViewModel.Subscribe(this);
+        MovieParamViewModel.Initialize();
     }
 
     public void Dispose()
@@ -153,6 +158,8 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
         if (disposing)
         {
+            if(MovieParamViewModel != null)
+                MovieParamViewModel.Dispose();
             _progressSubject?.Dispose();
             _progressCraneShaderSubject?.Dispose();
             _progressCranePixelSubject?.Dispose();
@@ -169,6 +176,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             _shadertoyFactory.Dispose();
             _IFS_Factory.Dispose();
             _lsystemShaderFactory.Dispose();
+            _paramsChangedSubject.Dispose();
             _movieVmObserver.Dispose();
         }
 
@@ -464,6 +472,8 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
         if (SelectedViewMode == ViewModes.Temp && autoCalculate)
             await Calculate();
+
+        _paramsChangedSubject.OnNext((FractalParams)_fractalParams.Clone());
     }
 
     private bool CanSaveAll()
@@ -823,7 +833,12 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         LightingViewModel = new LightingVm(_fractalParams, OnParamsChanged);
         TransformViewModel = new TransformVm(_fractalParams, OnParamsChanged);
         UpdateMovieParams();
-        MovieParamViewModel = new MovieParamVm(_movieParams, _fractalParams,this);
+
+        // NEED to dump old movie params and create a new one because the old one has a reference to the old fractal params
+        if(MovieParamViewModel != null)
+            MovieParamViewModel.Dispose();
+        MovieParamViewModel = new MovieParamVm(_movieParams, _fractalParams,this, ParamsChangedObservable);
+        MovieParamViewModel.Initialize();
     }
 
     private void OnAddToQueue()
@@ -1169,7 +1184,12 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         SelectedViewMode = ViewModes.Movie;
 
         ImageViewModel = new ImageVm(_fractalParams, images.First(), SetSelectionRect);
-        MovieParamViewModel = new MovieParamVm(_movieParams, _fractalParams,this);
+
+        // NEED to dump old movie params and create a new one because the old one has a reference to the old fractal params
+        if (MovieParamViewModel != null)
+            MovieParamViewModel.Dispose();
+        MovieParamViewModel = new MovieParamVm(_movieParams, _fractalParams,this, ParamsChangedObservable);
+        MovieParamViewModel.Initialize();
         MovieViewModel.SetImages(_movieImages, _fractalParams);
 
         OnMovieChanged(new MovieChangedEventArgs() { ChangeType = MovieChangeType.ImageCountChange });

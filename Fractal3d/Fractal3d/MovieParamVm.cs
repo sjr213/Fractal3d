@@ -1,5 +1,5 @@
-﻿using System.Windows;
-using ImageCalculator;
+﻿using ImageCalculator;
+using System.Windows;
 
 namespace Fractal3d;
 
@@ -7,21 +7,30 @@ using BasicWpfLibrary;
 using ImageCalculator.Movie;
 using System;
 using System.Collections.ObjectModel;
+using System.Reactive.Linq;
+using System.Threading;
 using System.Windows.Input;
 
-public class MovieParamVm : ViewModelBase
+public class MovieParamVm : ViewModelBase, IDisposable
 {
     private readonly MovieParams _movieParams;
-    private readonly FractalParams _fractalParams;
+    private FractalParams _fractalParams;
     private readonly IMoviePlayer _moviePlayer;
 
     private const float MinFloatDifference = 0.001f;
 
-    public MovieParamVm(MovieParams movieParams, FractalParams fractalParams, IMoviePlayer moviePlayer)
+    private IObservable<FractalParams> _paramsChangedObservable;
+
+    private IDisposable? _paramsChangedSubscription;
+
+    private bool _isDisposed;
+
+    public MovieParamVm(MovieParams movieParams, FractalParams fractalParams, IMoviePlayer moviePlayer, IObservable<FractalParams> paramsChangedObservable)
     {
         _movieParams = movieParams;
         _fractalParams = fractalParams;
         _moviePlayer = moviePlayer;
+        _paramsChangedObservable = paramsChangedObservable;
 
         _playCommand = new RelayCommand(_ => OnPlay(), _ => CanPlay());
         _stopCommand = new RelayCommand(_ => OnStop(), _ => CanStop());
@@ -29,11 +38,7 @@ public class MovieParamVm : ViewModelBase
         _reverseCommand = new RelayCommand(_ => OnReverse(), _ => CanReverse());
         _moveImageToQueueCommand = new RelayCommand(_ => OnMoveImageToQueue(), _ => CanMoveImageToQueue());
 
-        AllowedMovieParameterTypes = new ObservableCollection<MovieParameterTypes>
-        {
-            MovieParameterTypes.Angles, MovieParameterTypes.Bailout, MovieParameterTypes.ConstantC
-        };
-        SelectedMovieParameterType = _movieParams.MovieParameterType;
+        UpdateMovieParameterTypeForShader();
 
         AllowedMovieFileTypes = new ObservableCollection<MovieFileTypes>
         {
@@ -54,6 +59,29 @@ public class MovieParamVm : ViewModelBase
             MovieWidth = _fractalParams.ImageSize.Width;
             MovieHeight = _fractalParams.ImageSize.Height;
         }
+    }
+
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    private void Dispose(bool disposing)
+    {
+        if (_isDisposed)
+            return;
+
+        if (disposing)
+        {
+            if(_paramsChangedSubscription != null)
+            {
+                _paramsChangedSubscription.Dispose();
+                _paramsChangedSubscription = null;
+            }
+        }
+
+        _isDisposed = true;
     }
 
     #region Commands
@@ -173,19 +201,22 @@ public class MovieParamVm : ViewModelBase
 
     #region properties
 
-    private readonly ObservableCollection<MovieParameterTypes> _allowedMovieParameterTypes = null!;
+    private ObservableCollection<MovieParameterTypes> _allowedMovieParameterTypes = new();
     public ObservableCollection<MovieParameterTypes> AllowedMovieParameterTypes
     {
         get => _allowedMovieParameterTypes;
-        private init => SetProperty(ref _allowedMovieParameterTypes, value);
+        private set => SetProperty(ref _allowedMovieParameterTypes, value);
     }
     
-    private ObservableCollection<MovieFileTypes> _allowedMovieFileTypes = null!;
+    private ObservableCollection<MovieFileTypes> _allowedMovieFileTypes = new ObservableCollection<MovieFileTypes>();
 
     public ObservableCollection<MovieFileTypes> AllowedMovieFileTypes
     {
         get => _allowedMovieFileTypes;
-        set => SetProperty(ref _allowedMovieFileTypes, value);
+        private set
+        {
+            SetProperty(ref _allowedMovieFileTypes, value);
+        }
     }
 
     public bool IsMovie => _moviePlayer.IsMovie();
@@ -628,6 +659,65 @@ public class MovieParamVm : ViewModelBase
         {
             _movieParams.MovieHeight = value;
             OnPropertyChanged();
+        }
+    }
+
+    #endregion
+
+    #region methods
+
+    public void Initialize()
+    {
+        if (SynchronizationContext.Current != null && _paramsChangedSubscription == null)
+        {
+            _paramsChangedSubscription = _paramsChangedObservable.ObserveOn(SynchronizationContext.Current).Subscribe(fractalParams => OnParamsChanged(fractalParams));
+        }
+    }
+
+    private void OnParamsChanged(FractalParams fractalParams)
+    {
+        _fractalParams = fractalParams;
+        UpdateMovieParameterTypeForShader();
+        OnPropertyChanged(nameof(NumberOfImagesReadonly));
+        OnPropertyChanged(nameof(ImageWidth));
+        OnPropertyChanged(nameof(ImageHeight));
+        if (_movieParams.UseMovieSize == false)
+        {
+            MovieWidth = _fractalParams.ImageSize.Width;
+            MovieHeight = _fractalParams.ImageSize.Height;
+        }
+    }
+
+    private void UpdateMovieParameterTypeForShader()
+    {
+        if(_fractalParams.ShaderType == ShaderType.ShapeShader || _fractalParams.ShaderType == ShaderType.LSystemShader)
+        {
+            AllowedMovieParameterTypes = new ObservableCollection<MovieParameterTypes>
+            {
+                MovieParameterTypes.Angles
+            };
+            _movieParams.MovieParameterType = MovieParameterTypes.Angles;
+            SelectedMovieParameterType = MovieParameterTypes.Angles;
+        }
+        else if(_fractalParams.ShaderType == ShaderType.IFSShader)
+        {
+            AllowedMovieParameterTypes = new ObservableCollection<MovieParameterTypes>
+            {
+                MovieParameterTypes.Angles, MovieParameterTypes.Bailout
+            };
+            if (_movieParams.MovieParameterType == MovieParameterTypes.ConstantC)
+            {
+                _movieParams.MovieParameterType = MovieParameterTypes.Angles;
+                SelectedMovieParameterType = MovieParameterTypes.Angles;
+            }
+        }
+        else
+        {
+            AllowedMovieParameterTypes = new ObservableCollection<MovieParameterTypes>
+            {
+                MovieParameterTypes.Angles, MovieParameterTypes.Bailout, MovieParameterTypes.ConstantC
+            };
+            SelectedMovieParameterType = _movieParams.MovieParameterType;
         }
     }
 
