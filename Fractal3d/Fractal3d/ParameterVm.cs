@@ -1009,7 +1009,7 @@ public class ParameterVm : ViewModelBase
     private void DefaultFields()
     {
         _fractalParams = FractalParams.MakeDefaultParams(_fractalParams);
-        WrapBranches();
+        RebuildParamsDependentViewModels();
         OnPropertyChanged(String.Empty);
         _onParamsChanged(_fractalParams, !_suppressAutoCalculation);
     }
@@ -1087,17 +1087,42 @@ public class ParameterVm : ViewModelBase
 
     private void UpdateDefaultParametersWhenShaderTypeChanges(ShaderType oldType, ShaderType newType)
     {
+        var paramsReplaced = false;
         if (oldType != ShaderType.LSystemShader && newType == ShaderType.LSystemShader)
         {
             _fractalParams = FractalParams.GetDefaultLsystemParams(_fractalParams.Palette.NumberOfColors);
+            paramsReplaced = true;
         }
         else if (oldType == ShaderType.LSystemShader && newType != ShaderType.LSystemShader)
         {
             _fractalParams = FractalParams.GetDefaultNonLsystemParams(_fractalParams.Palette.NumberOfColors);
+            paramsReplaced = true;
         }
 
         // This will all ready be set if the above conditions are met, but we set it here to ensure the shader type is updated in the fractal parameters.
         _fractalParams.ShaderType = newType;
+
+        if (paramsReplaced)
+            RebuildParamsDependentViewModels();
+    }
+
+    // Transform1/Transform2 and the branch wrappers hold references into _fractalParams, so they must be
+    // rebuilt whenever _fractalParams is replaced with a new object.
+    private void RebuildParamsDependentViewModels()
+    {
+        Transform1 = new TransformVm2(_fractalParams, _fractalParams.IfsTransform1, _onParamsChanged);
+        Transform2 = new TransformVm2(_fractalParams, _fractalParams.IfsTransform2, _onParamsChanged);
+
+        var suppressAutoCalculation = _suppressAutoCalculation;
+        _suppressAutoCalculation = true;
+        try
+        {
+            WrapBranches();
+        }
+        finally
+        {
+            _suppressAutoCalculation = suppressAutoCalculation;
+        }
     }
 
     private void UpdateBranchesInFractalParams()

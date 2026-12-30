@@ -470,9 +470,14 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
     private async Task OnParamsChanged(FractalParams fractalParams, bool autoCalculate)
     {
+        var paramsReplaced = !ReferenceEquals(fractalParams, _fractalParams);
         _fractalParams = fractalParams;
         ClearFractalRange();
         ImageViewModel.SetFractalParams(_fractalParams);
+
+        // The caller (ParameterVm) already holds the new object, so don't rebuild it while it is being edited.
+        if (paramsReplaced)
+            RebuildParamsViewModels(rebuildParameterVm: false);
 
         PaletteVisibility = ShaderTypeUtils.UsesPalette(_fractalParams.ShaderType) ? Visibility.Visible : Visibility.Collapsed;
         if (LightingViewModel != null)
@@ -797,11 +802,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
                 ClearFractalRange();
                 _fractalResult = _selectedFractalResult.Result;
                 _fractalParams = _fractalResult.Params != null ? (FractalParams)_fractalResult.Params.Clone() : new FractalParams();
-                PaletteViewModel.SetNewPalette(_fractalParams.Palette, _fractalParams.ColorInfo);
-                ParameterViewModel = new ParameterVm(_fractalParams, OnParamsChanged);
-                DisplayInfoViewModel = new DisplayInfoVm(_fractalParams.ColorInfo, OnDisplayInfoChanged);
-                LightingViewModel = new LightingVm(_fractalParams, OnParamsChanged);
-                TransformViewModel = new TransformVm(_fractalParams, OnParamsChanged);
+                RebuildParamsViewModels();
                 DisplayImage(_fractalResult);
             }
 
@@ -835,11 +836,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         ClearFractalRange();
         _fractalParams = fractalParams;
         _movieParams = new MovieParams();
-        PaletteViewModel.SetNewPalette(_fractalParams.Palette, _fractalParams.ColorInfo);
-        ParameterViewModel = new ParameterVm(_fractalParams, OnParamsChanged);
-        DisplayInfoViewModel = new DisplayInfoVm(_fractalParams.ColorInfo, OnDisplayInfoChanged);
-        LightingViewModel = new LightingVm(_fractalParams, OnParamsChanged);
-        TransformViewModel = new TransformVm(_fractalParams, OnParamsChanged);
+        RebuildParamsViewModels();
         UpdateMovieParams();
 
         // NEED to dump old movie params and create a new one because the old one has a reference to the old fractal params
@@ -1110,9 +1107,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         _fractalResult = results.Last();
 
         _fractalParams = _fractalResult.Params ?? throw new InvalidOperationException("Fractal parameters was null");
-        PaletteViewModel.SetNewPalette(_fractalParams.Palette, _fractalParams.ColorInfo);
-        ParameterViewModel = new ParameterVm(_fractalParams, OnParamsChanged);
-        DisplayInfoViewModel = new DisplayInfoVm(_fractalParams.ColorInfo, OnDisplayInfoChanged);
+        RebuildParamsViewModels();
 
         if (_fractalResult.Image == null)
             return;
@@ -1190,9 +1185,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         SetDirty(false);
 
         _fractalParams = _fractalResult.Params ?? throw new InvalidOperationException("Movie fractal parameters were null");
-        PaletteViewModel.SetNewPalette(_fractalParams.Palette, _fractalParams.ColorInfo);
-        ParameterViewModel = new ParameterVm(_fractalParams, OnParamsChanged);
-        DisplayInfoViewModel = new DisplayInfoVm(_fractalParams.ColorInfo, OnDisplayInfoChanged);
+        RebuildParamsViewModels();
 
         SelectedViewMode = ViewModes.Queue;
         SelectedFractalResult = FractalResults.FirstOrDefault();
@@ -1224,6 +1217,18 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
     private void MakePaletteViewModel()
     {
         PaletteViewModel = new PaletteVm(_fractalParams.Palette, OnPaletteChangedAsync, _fractalParams.ColorInfo);
+    }
+
+    // Child view models edit _fractalParams through the reference they were given, so they must be rebuilt
+    // whenever _fractalParams is replaced; otherwise their edits go to, and are reported from, a stale object.
+    private void RebuildParamsViewModels(bool rebuildParameterVm = true)
+    {
+        PaletteViewModel.SetNewPalette(_fractalParams.Palette, _fractalParams.ColorInfo);
+        if (rebuildParameterVm)
+            ParameterViewModel = new ParameterVm(_fractalParams, OnParamsChanged);
+        DisplayInfoViewModel = new DisplayInfoVm(_fractalParams.ColorInfo, OnDisplayInfoChanged);
+        LightingViewModel = new LightingVm(_fractalParams, OnParamsChanged);
+        TransformViewModel = new TransformVm(_fractalParams, OnParamsChanged);
     }
 
     private bool AreFractalParametersValid()
@@ -1508,6 +1513,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
     private async Task RunLights(IEnumerable<string> lightFiles)
     {
         var fractalParamsCopy = (FractalParams)_fractalParams.Clone();
+        var paramsReplaced = false;
         foreach (var lightFile in lightFiles)
         {
             // Load lights from file
@@ -1515,9 +1521,13 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             if (success)
             {
                 _fractalParams = newFractalParams;
+                paramsReplaced = true;
                 await Calculate();
             }
         }
+
+        if (paramsReplaced)
+            RebuildParamsViewModels();
     }
 
     #endregion
