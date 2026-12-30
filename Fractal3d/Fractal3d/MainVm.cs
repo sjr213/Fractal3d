@@ -61,6 +61,9 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
     private readonly IDisposable? _progressIFSSubject;
     private readonly IDisposable? _progressLSystemShaderSubject;
     private CancellationTokenSource _cancelSource = new();
+    private Task _calculationTask = Task.CompletedTask;
+    private int _calculationId;
+    private bool _isCalculating;
     private int _fractalNumber = 1;
     private bool _isDirty;
     private Rect _selectionRect;
@@ -178,6 +181,8 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             _lsystemShaderFactory.Dispose();
             _paramsChangedSubject.Dispose();
             _movieVmObserver.Dispose();
+            _cancelSource.Cancel();
+            _cancelSource.Dispose();
         }
 
         _isDisposed = true;
@@ -446,6 +451,9 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
     private bool CanCalculate()
     {
+        if (_isCalculating)
+            return false;
+
         if (SelectedViewMode == ViewModes.Movie)
             return AreParametersValid() && AreMovieParamsValid();
 
@@ -853,130 +861,137 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
     private async Task Calculate()
     {
-        _movieBitmaps = new List<Bitmap>();
-        
-        if (SelectedViewMode == ViewModes.Movie)
+        // Only the most recent request may run. Earlier runs are cancelled, and because the factories hold
+        // shared state they are not safe to use concurrently, so wait for the previous run to finish first.
+        var calculationId = ++_calculationId;
+        _cancelSource.Cancel();
+
+        var previousCalculation = _calculationTask;
+        var calculationDone = new TaskCompletionSource();
+        _calculationTask = calculationDone.Task;
+
+        try
         {
-            _cancelSource = new();
+            await previousCalculation;
+
+            if (calculationId != _calculationId)
+                return;
+
+            _cancelSource.Dispose();
+            _cancelSource = new CancellationTokenSource();
             var cancelToken = _cancelSource.Token;
+
+            _isCalculating = true;
+            CommandManager.InvalidateRequerySuggested();
+            _movieBitmaps = new List<Bitmap>();
             ProgressVisibility = Visibility.Visible;
             ClearFractalRange();
-            _movieImages = new List<BitmapImage>();
-            MovieViewModel.SetImages(_movieImages, _fractalParams);
 
-            try
-            {
-                int nImages = _movieParams.NumberOfImages;
-                double sumProgress = 100.0 / nImages;
-                double startProgress = 0;
-
-                _movieResult = new MovieResult
-                {
-                    Params = _movieParams
-                };
-
-                for (int i = 1; i <= nImages; ++i)
-                {
-                    var fractalParams = MovieParamCalculator.CalculateMovieParams(_fractalParams, _movieParams, i);
-
-                    FractalResult? fractalResult;
-                    if (_fractalParams.ShaderType == ShaderType.ShapeShader)
-                        fractalResult = await _shaderFactory.CreateShaderAsync(fractalParams, startProgress, sumProgress, cancelToken);
-                    else if (_fractalParams.ShaderType == ShaderType.CraneShader)
-                        fractalResult = await _craneShaderFactory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken);
-                    else if (_fractalParams.ShaderType == ShaderType.CranePixel)
-                        fractalResult = await _cranePixelFactory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken);
-                    else if (_fractalParams.ShaderType == ShaderType.CraneRaymarch)
-                        fractalResult = await _craneRayMarchFactory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken);
-                    else if (_fractalParams.ShaderType == ShaderType.ShadertoyShader)
-                        fractalResult = await _shadertoyFactory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken);
-                    else if(_fractalParams.ShaderType == ShaderType.IFSShader)
-                        fractalResult = await _IFS_Factory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken);
-                    else if(_fractalParams.ShaderType == ShaderType.LSystemShader)
-                        fractalResult = await _lsystemShaderFactory.CreateShaderAsync(fractalParams, startProgress, sumProgress, cancelToken);
-                    else
-                        fractalResult = await _fractalParallelFactory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken);
-
-                    startProgress += sumProgress;
-
-                    _movieResult.Results.Add(fractalResult);
-                    _fractalResult = fractalResult;
-
-                    DisplayImage(fractalResult);
-                    Time = fractalResult.Time;
-                }
-
-                OnMovieChanged(new MovieChangedEventArgs(){ ChangeType = MovieChangeType.ImageCountChange });
-                MovieViewModel.UpdateCurrentImage(nImages-1);
-                SetDirty(true);
-
-            }
-            catch (Exception)
-            {
-                _fractalResult = null;
-            }
-
-            if (cancelToken.IsCancellationRequested)
-            {
-                ProgressVisibility = Visibility.Collapsed;
-                return;
-            }
-
-            ProgressVisibility = Visibility.Collapsed;
+            if (SelectedViewMode == ViewModes.Movie)
+                await CalculateMovie(cancelToken);
+            else
+                await CalculateImage(cancelToken);
         }
-        else
+        finally
         {
-            _cancelSource = new();
-            var cancelToken = _cancelSource.Token;
-            ProgressVisibility = Visibility.Visible;
-            ClearFractalRange();
-
-            try
+            if (calculationId == _calculationId)
             {
-                if (_fractalParams.ShaderType == ShaderType.ShapeShader)
-                    _fractalResult = await _shaderFactory.CreateShaderAsync(_fractalParams, 0, 100, cancelToken);
-                else if (_fractalParams.ShaderType == ShaderType.CraneShader)
-                    _fractalResult = await _craneShaderFactory.CreateFractalAsync(_fractalParams, 0, 100, cancelToken);
-                else if (_fractalParams.ShaderType == ShaderType.CranePixel)
-                    _fractalResult = await _cranePixelFactory.CreateFractalAsync(_fractalParams, 0, 100, cancelToken);
-                else if (_fractalParams.ShaderType == ShaderType.CraneRaymarch)
-                    _fractalResult = await _craneRayMarchFactory.CreateFractalAsync(_fractalParams, 0, 100, cancelToken);
-                else if (_fractalParams.ShaderType == ShaderType.ShadertoyShader)
-                    _fractalResult = await _shadertoyFactory.CreateFractalAsync(_fractalParams, 0, 100, cancelToken);
-                else if(_fractalParams.ShaderType == ShaderType.IFSShader)
-                    _fractalResult = await _IFS_Factory.CreateFractalAsync(_fractalParams, 0, 100, cancelToken);
-                else if (_fractalParams.ShaderType == ShaderType.LSystemShader)
-                    _fractalResult = await _lsystemShaderFactory.CreateShaderAsync(_fractalParams, 0, 100, cancelToken);    
-                else
-                    _fractalResult = await _fractalParallelFactory.CreateFractalAsync(_fractalParams, 0, 100, cancelToken);
-            }
-            catch (Exception)
-            {
-                _fractalResult = null;
-            }
-
-            if (cancelToken.IsCancellationRequested)
-            {
+                _isCalculating = false;
                 ProgressVisibility = Visibility.Collapsed;
-                return;
+                CommandManager.InvalidateRequerySuggested();
             }
 
-            if (_fractalResult == null)
-                return;
+            calculationDone.SetResult();
+        }
+    }
 
-            DisplayImage(_fractalResult);
-            Time = _fractalResult.Time;
+    private async Task CalculateMovie(CancellationToken cancelToken)
+    {
+        _movieImages = new List<BitmapImage>();
+        MovieViewModel.SetImages(_movieImages, _fractalParams);
 
-            ProgressVisibility = Visibility.Collapsed;
+        try
+        {
+            int nImages = _movieParams.NumberOfImages;
+            double sumProgress = 100.0 / nImages;
+            double startProgress = 0;
 
-            if (SelectedViewMode == ViewModes.Queue)
-                FractalResults.Add(new FractalResultVm((FractalResult)_fractalResult.Clone(), _fractalNumber++));
+            _movieResult = new MovieResult
+            {
+                Params = _movieParams
+            };
 
-            ParameterViewModel = new ParameterVm(_fractalParams, OnParamsChanged);
+            for (int i = 1; i <= nImages; ++i)
+            {
+                var fractalParams = MovieParamCalculator.CalculateMovieParams(_fractalParams, _movieParams, i);
 
+                var fractalResult = await CreateFractalResultAsync(fractalParams, startProgress, sumProgress, cancelToken);
+
+                if (cancelToken.IsCancellationRequested)
+                    return;
+
+                startProgress += sumProgress;
+
+                _movieResult.Results.Add(fractalResult);
+                _fractalResult = fractalResult;
+
+                DisplayImage(fractalResult);
+                Time = fractalResult.Time;
+            }
+
+            OnMovieChanged(new MovieChangedEventArgs(){ ChangeType = MovieChangeType.ImageCountChange });
+            MovieViewModel.UpdateCurrentImage(nImages-1);
             SetDirty(true);
         }
-        CommandManager.InvalidateRequerySuggested();
+        catch (Exception)
+        {
+            if (!cancelToken.IsCancellationRequested)
+                _fractalResult = null;
+        }
+    }
+
+    private async Task CalculateImage(CancellationToken cancelToken)
+    {
+        FractalResult fractalResult;
+        try
+        {
+            fractalResult = await CreateFractalResultAsync(_fractalParams, 0, 100, cancelToken);
+        }
+        catch (Exception)
+        {
+            if (!cancelToken.IsCancellationRequested)
+                _fractalResult = null;
+            return;
+        }
+
+        if (cancelToken.IsCancellationRequested)
+            return;
+
+        _fractalResult = fractalResult;
+        DisplayImage(_fractalResult);
+        Time = _fractalResult.Time;
+
+        if (SelectedViewMode == ViewModes.Queue)
+            FractalResults.Add(new FractalResultVm((FractalResult)_fractalResult.Clone(), _fractalNumber++));
+
+        ParameterViewModel = new ParameterVm(_fractalParams, OnParamsChanged);
+
+        SetDirty(true);
+    }
+
+    private Task<FractalResult> CreateFractalResultAsync(FractalParams fractalParams, double startProgress, double sumProgress, CancellationToken cancelToken)
+    {
+        return fractalParams.ShaderType switch
+        {
+            ShaderType.ShapeShader => _shaderFactory.CreateShaderAsync(fractalParams, startProgress, sumProgress, cancelToken),
+            ShaderType.CraneShader => _craneShaderFactory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken),
+            ShaderType.CranePixel => _cranePixelFactory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken),
+            ShaderType.CraneRaymarch => _craneRayMarchFactory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken),
+            ShaderType.ShadertoyShader => _shadertoyFactory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken),
+            ShaderType.IFSShader => _IFS_Factory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken),
+            ShaderType.LSystemShader => _lsystemShaderFactory.CreateShaderAsync(fractalParams, startProgress, sumProgress, cancelToken),
+            _ => _fractalParallelFactory.CreateFractalAsync(fractalParams, startProgress, sumProgress, cancelToken)
+        };
     }
 
     private void DisplayImage(FractalResult result)
