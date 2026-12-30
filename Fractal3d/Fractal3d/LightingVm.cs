@@ -15,13 +15,16 @@ public class LightingVm : ViewModelBase
 {
     private FractalParams _fractalParams;
     private readonly Func<FractalParams, bool, Task> _onParamsChanged;
+    private bool _isRefreshing;
 
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
     public LightingVm(FractalParams fractalParams, Func<FractalParams, bool, Task> onParamsChanged)
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
     {
         _fractalParams = fractalParams;
-        _onParamsChanged = onParamsChanged;
+        // While refreshing the UI from _fractalParams nothing has actually changed, so don't notify (and recalculate).
+        _onParamsChanged = (changedParams, autoCalculate) =>
+            _isRefreshing ? Task.CompletedTask : onParamsChanged(changedParams, autoCalculate);
         IsVisibleChangedCommand = new RelayCommand(param => ExecuteIsVisibleChangedCommand(param is DependencyPropertyChangedEventArgs args ? args : default));
 
         AllowedLightTypes = new ObservableCollection<LightType>
@@ -39,12 +42,15 @@ public class LightingVm : ViewModelBase
             LightCombinationMode.Average, LightCombinationMode.Sum
         };
 
-        SelectedLightType = _fractalParams.Lights[SelectedLightIndex - 1].LightType;
-        SelectedLightComboMode = _fractalParams.LightComboMode;
-        UpdateLightIndices();
-        SelectedReflectionType = _fractalParams.Lights[SelectedLightIndex - 1].ReflectionType;
-        UseNormalComponent = _fractalParams.Lights[SelectedLightIndex - 1].UseNormalComponent;
-        UpdateIsCraneShader();
+        RefreshWithoutNotifying(() =>
+        {
+            SelectedLightType = _fractalParams.Lights[SelectedLightIndex - 1].LightType;
+            SelectedLightComboMode = _fractalParams.LightComboMode;
+            UpdateLightIndices();
+            SelectedReflectionType = _fractalParams.Lights[SelectedLightIndex - 1].ReflectionType;
+            UseNormalComponent = _fractalParams.Lights[SelectedLightIndex - 1].UseNormalComponent;
+            UpdateIsCraneShader();
+        });
 
         _addLightCommand = new RelayCommand(_ => AddLight(), _ => true);
         _deleteLightCommand = new RelayCommand(_ => DeleteLight(), _ => CanDeleteLight());
@@ -59,35 +65,55 @@ public class LightingVm : ViewModelBase
     {
         if (e.NewValue != null && (bool)e.NewValue)
         {
-            NormalDistance = _fractalParams.NormalDistance;
-            SelectedLightComboMode = _fractalParams.LightComboMode;
-            AmbientPower = _fractalParams.AmbientPower;
-            UpdateFields();
+            RefreshWithoutNotifying(() =>
+            {
+                NormalDistance = _fractalParams.NormalDistance;
+                SelectedLightComboMode = _fractalParams.LightComboMode;
+                AmbientPower = _fractalParams.AmbientPower;
+                UpdateFields();
+            });
+        }
+    }
+
+    private void RefreshWithoutNotifying(Action refresh)
+    {
+        var wasRefreshing = _isRefreshing;
+        _isRefreshing = true;
+        try
+        {
+            refresh();
+        }
+        finally
+        {
+            _isRefreshing = wasRefreshing;
         }
     }
 
     protected void UpdateFields()
     {
-        var light = CurrentLight();
+        RefreshWithoutNotifying(() =>
+        {
+            var light = CurrentLight();
 
-        DiffuseColorRed = light.DiffuseColor.X;
-        DiffuseColorGreen = light.DiffuseColor.Y;
-        DiffuseColorBlue = light.DiffuseColor.Z;
-        DiffusePower = light.DiffusePower;
-        SpecularColorRed = light.SpecularColor.X;
-        SpecularColorGreen = light.SpecularColor.Y;
-        SpecularColorBlue = light.SpecularColor.Z;
-        SpecularPower = light.SpecularPower;
-        Shininess = light.Shininess;
+            DiffuseColorRed = light.DiffuseColor.X;
+            DiffuseColorGreen = light.DiffuseColor.Y;
+            DiffuseColorBlue = light.DiffuseColor.Z;
+            DiffusePower = light.DiffusePower;
+            SpecularColorRed = light.SpecularColor.X;
+            SpecularColorGreen = light.SpecularColor.Y;
+            SpecularColorBlue = light.SpecularColor.Z;
+            SpecularPower = light.SpecularPower;
+            Shininess = light.Shininess;
 
-        // Non-validated fields
-        LightPositionX = light.Position.X;
-        LightPositionY = light.Position.Y;
-        LightPositionZ = light.Position.Z;
-        SelectedReflectionType = light.ReflectionType;
-        SelectedLightType = light.LightType;
-        UseNormalComponent = light.UseNormalComponent;
-        UpdateIsCraneShader();
+            // Non-validated fields
+            LightPositionX = light.Position.X;
+            LightPositionY = light.Position.Y;
+            LightPositionZ = light.Position.Z;
+            SelectedReflectionType = light.ReflectionType;
+            SelectedLightType = light.LightType;
+            UseNormalComponent = light.UseNormalComponent;
+            UpdateIsCraneShader();
+        });
     }
 
     public float NormalDistance
@@ -490,11 +516,14 @@ public class LightingVm : ViewModelBase
             _fractalParams.AmbientPower = extendedLights.AmbientPower;
             _fractalParams.LightComboMode = extendedLights.LightComboMode;
 
-            UpdateLightIndices();
-            NormalDistance = _fractalParams.NormalDistance;
-            AmbientPower = _fractalParams.AmbientPower;
-            SelectedLightComboMode = _fractalParams.LightComboMode;
-            UpdateIsCraneShader();
+            RefreshWithoutNotifying(() =>
+            {
+                UpdateLightIndices();
+                NormalDistance = _fractalParams.NormalDistance;
+                AmbientPower = _fractalParams.AmbientPower;
+                SelectedLightComboMode = _fractalParams.LightComboMode;
+                UpdateIsCraneShader();
+            });
             _onParamsChanged(_fractalParams, true);
         }
         catch (Exception ex)
