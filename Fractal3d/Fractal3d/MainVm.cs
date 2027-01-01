@@ -136,10 +136,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
                 .Subscribe(progress => PercentProgress = progress);
         }
 
-        var fileCmd = new AsyncCommand(() => OpenFileFromStartUp(fileName), () => true, OnOpenFileError);
-#pragma warning disable CS4014 // Because this call is not awaited, execution of the current method continues before the call is completed
-        fileCmd.ExecuteAsync();
-#pragma warning restore CS4014 // Because this call is not awaited, execution of the current method continues before the call is completed
+        OpenFileFromStartUp(fileName).FireAndForgetSafeAsync(OnOpenFileError);
     }
 
     private void AddMovieVm()
@@ -708,20 +705,25 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
         InfoString = "Loading...";
 
-        string filename = openFileDialog.FileName;
-        string ext = Path.GetExtension(filename);
+        try
+        {
+            string filename = openFileDialog.FileName;
+            string ext = Path.GetExtension(filename);
 
-        if(ext == Fractal3dConstants.MovieFileExtension)
-            await OpenMovieFile(filename);
-        else
-            await OpenResultFile(openFileDialog.FileName);
-
-        InfoString = string.Empty;
+            if (ext == Fractal3dConstants.MovieFileExtension)
+                await OpenMovieFile(filename);
+            else
+                await OpenResultFile(filename);
+        }
+        finally
+        {
+            InfoString = string.Empty;
+        }
     }
 
     private void OnOpenFileError(Exception e)
     {
-        System.Windows.Forms.MessageBox.Show("Cannot load file: {0}", e.Message);
+        System.Windows.Forms.MessageBox.Show($"Cannot load file: {e.Message}", "Error");
     }
 
     private void OnDelete()
@@ -866,6 +868,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         var previousCalculation = _calculationTask;
         var calculationDone = new TaskCompletionSource();
         _calculationTask = calculationDone.Task;
+        Exception? calculationError = null;
 
         try
         {
@@ -884,10 +887,22 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             ProgressVisibility = Visibility.Visible;
             ClearFractalRange();
 
-            if (SelectedViewMode == ViewModes.Movie)
-                await CalculateMovie(cancelToken);
-            else
-                await CalculateImage(cancelToken);
+            try
+            {
+                if (SelectedViewMode == ViewModes.Movie)
+                    await CalculateMovie(cancelToken);
+                else
+                    await CalculateImage(cancelToken);
+            }
+            catch (Exception ex)
+            {
+                // A cancelled run may fail part way through; only report failures of the run the user is waiting for.
+                if (!cancelToken.IsCancellationRequested)
+                {
+                    _fractalResult = null;
+                    calculationError = ex;
+                }
+            }
         }
         finally
         {
@@ -900,6 +915,9 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
             calculationDone.SetResult();
         }
+
+        if (calculationError != null)
+            System.Windows.Forms.MessageBox.Show($"Cannot calculate fractal: {calculationError.Message}", "Error");
     }
 
     private async Task CalculateMovie(CancellationToken cancelToken)
@@ -907,59 +925,41 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         _movieImages = new List<BitmapImage>();
         MovieViewModel.SetImages(_movieImages, _fractalParams);
 
-        try
+        int nImages = _movieParams.NumberOfImages;
+        double sumProgress = 100.0 / nImages;
+        double startProgress = 0;
+
+        _movieResult = new MovieResult
         {
-            int nImages = _movieParams.NumberOfImages;
-            double sumProgress = 100.0 / nImages;
-            double startProgress = 0;
+            Params = _movieParams
+        };
 
-            _movieResult = new MovieResult
-            {
-                Params = _movieParams
-            };
-
-            for (int i = 1; i <= nImages; ++i)
-            {
-                var fractalParams = MovieParamCalculator.CalculateMovieParams(_fractalParams, _movieParams, i);
-
-                var fractalResult = await CreateFractalResultAsync(fractalParams, startProgress, sumProgress, cancelToken);
-
-                if (cancelToken.IsCancellationRequested)
-                    return;
-
-                startProgress += sumProgress;
-
-                _movieResult.Results.Add(fractalResult);
-                _fractalResult = fractalResult;
-
-                DisplayImage(fractalResult);
-                Time = fractalResult.Time;
-            }
-
-            OnMovieChanged(new MovieChangedEventArgs(){ ChangeType = MovieChangeType.ImageCountChange });
-            MovieViewModel.UpdateCurrentImage(nImages-1);
-            SetDirty(true);
-        }
-        catch (Exception)
+        for (int i = 1; i <= nImages; ++i)
         {
-            if (!cancelToken.IsCancellationRequested)
-                _fractalResult = null;
+            var fractalParams = MovieParamCalculator.CalculateMovieParams(_fractalParams, _movieParams, i);
+
+            var fractalResult = await CreateFractalResultAsync(fractalParams, startProgress, sumProgress, cancelToken);
+
+            if (cancelToken.IsCancellationRequested)
+                return;
+
+            startProgress += sumProgress;
+
+            _movieResult.Results.Add(fractalResult);
+            _fractalResult = fractalResult;
+
+            DisplayImage(fractalResult);
+            Time = fractalResult.Time;
         }
+
+        OnMovieChanged(new MovieChangedEventArgs(){ ChangeType = MovieChangeType.ImageCountChange });
+        MovieViewModel.UpdateCurrentImage(nImages-1);
+        SetDirty(true);
     }
 
     private async Task CalculateImage(CancellationToken cancelToken)
     {
-        FractalResult fractalResult;
-        try
-        {
-            fractalResult = await CreateFractalResultAsync(_fractalParams, 0, 100, cancelToken);
-        }
-        catch (Exception)
-        {
-            if (!cancelToken.IsCancellationRequested)
-                _fractalResult = null;
-            return;
-        }
+        var fractalResult = await CreateFractalResultAsync(_fractalParams, 0, 100, cancelToken);
 
         if (cancelToken.IsCancellationRequested)
             return;
@@ -1073,12 +1073,17 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
         InfoString = "Loading...";
 
-        if (ext == Fractal3dConstants.FileExtension)
-            await OpenResultFile(filename);
-        else if (ext == Fractal3dConstants.MovieFileExtension)
-            await OpenMovieFile(filename);
-
-        InfoString = string.Empty;
+        try
+        {
+            if (ext == Fractal3dConstants.FileExtension)
+                await OpenResultFile(filename);
+            else if (ext == Fractal3dConstants.MovieFileExtension)
+                await OpenMovieFile(filename);
+        }
+        finally
+        {
+            InfoString = string.Empty;
+        }
     }
 
     private static List<FractalResult>? ReadFractalResultsFromFile(string filename)
