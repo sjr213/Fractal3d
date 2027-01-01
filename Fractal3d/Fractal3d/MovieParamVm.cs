@@ -74,6 +74,8 @@ public class MovieParamVm : ViewModelBase, IDisposable
 
         if (disposing)
         {
+            _moviePlayer.MovieChanged -= OnMovieChanged;
+
             if(_paramsChangedSubscription != null)
             {
                 _paramsChangedSubscription.Dispose();
@@ -167,6 +169,10 @@ public class MovieParamVm : ViewModelBase, IDisposable
 
     private void OnMovieParamsChanged()
     {
+        // A replaced (disposed) instance holds an old MovieParams object and must not push it back to the player.
+        if (_isDisposed)
+            return;
+
         _moviePlayer.OnMovieParamsChanged(_movieParams);
     }
 
