@@ -505,31 +505,30 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         return _fractalResult != null;
     }
 
-    private void OnSaveAll()
+    private bool OnSaveAll()
     {
         InfoString = "Saving...";
-        if (SelectedViewMode == ViewModes.Movie)
+        try
         {
-            SaveMovie();
+            return SelectedViewMode == ViewModes.Movie ? SaveMovie() : SaveAll();
         }
-        else
+        finally
         {
-            SaveAll();
+            InfoString = string.Empty;
         }
-        InfoString = string.Empty;
     }
 
-    private void SaveAll()
+    private bool SaveAll()
     {
         if (_fractalResult == null)
-            return;
+            return false;
 
         var saveFileDialog = new SaveFileDialog
         {
             Filter = string.Format("Fractal3D file (*{0})|*{0}", Fractal3dConstants.FileExtension)
         };
 
-        if (saveFileDialog.ShowDialog() != DialogResult.OK) return;
+        if (saveFileDialog.ShowDialog() != DialogResult.OK) return false;
         try
         {
             var results = FractalResults.Select(rvm => rvm.Result).ToList();
@@ -539,42 +538,39 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             File.WriteAllText(saveFileDialog.FileName, jsonString);
             SetDirty(false);
             FileName = saveFileDialog.FileName;
+            return true;
         }
         catch (Exception ex)
         {
             System.Windows.Forms.MessageBox.Show(ex.Message, "Cannot save result to file");
+            return false;
         }
     }
 
-    private void SaveMovie()
+    private bool SaveMovie()
     {
         if (SelectedViewMode != ViewModes.Movie || _movieResult == null)
-            return;
+            return false;
 
         if (_movieParams.MovieFileType == MovieFileTypes.Full)
-        {
-            SaveFullMovie();
-            return;
-        }
+            return SaveFullMovie();
 
         if (_movieParams.MovieFileType == MovieFileTypes.MP4 && _movieBitmaps.Count > 0)
-        {
-            SaveMp4Movie();
-            return;
-        }
-        
+            return SaveMp4Movie();
+
         System.Windows.Forms.MessageBox.Show("Cannot save movie: Unknown File type or missing images");
+        return false;
     }
 
-    private void SaveFullMovie()
+    private bool SaveFullMovie()
     {
         var saveFileDialog = new SaveFileDialog
         {
             Filter = string.Format("Fractal3D movie file (*{0})|*{0}", Fractal3dConstants.MovieFileExtension)
         };
 
-        if (saveFileDialog.ShowDialog() != DialogResult.OK) return;
-        
+        if (saveFileDialog.ShowDialog() != DialogResult.OK) return false;
+
         try
         {
             var results = _movieResult; 
@@ -584,33 +580,37 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             File.WriteAllText(saveFileDialog.FileName, jsonString);
             SetDirty(false);
             FileName = saveFileDialog.FileName;
+            return true;
         }
         catch (Exception ex)
         {
             System.Windows.Forms.MessageBox.Show(ex.Message, "Cannot save movie to file");
+            return false;
         }
     }
 
-    private void SaveMp4Movie()
+    private bool SaveMp4Movie()
     {
         var saveFileDialog = new SaveFileDialog
         {
             Filter = string.Format("mp4 movie file (*{0})|*{0}", ".mp4")
         };
 
-        if (saveFileDialog.ShowDialog() != DialogResult.OK) return;
-        
+        if (saveFileDialog.ShowDialog() != DialogResult.OK) return false;
+
         try
         {
             MovieUtil.CreateMovieMp4(saveFileDialog.FileName, _movieParams.MovieWidth, 
                 _movieParams.MovieHeight, _movieParams.FramesPerSecond, _movieBitmaps);
-            
+
             SetDirty(false);
             FileName = saveFileDialog.FileName;
+            return true;
         }
         catch (Exception ex)
         {
             System.Windows.Forms.MessageBox.Show(ex.Message, "Cannot save movie to file");
+            return false;
         }
     }
 
@@ -1418,6 +1418,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         return false;
     }
 
+    // Returns true when it is safe to discard the current results.
     private bool DoYouWantToSaveResults()
     {
         DialogResult result = System.Windows.Forms.MessageBox.Show("Do you want to save your results?", "Unsaved Changes", MessageBoxButtons.YesNoCancel);
@@ -1425,9 +1426,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             return false;
 
         if (result == DialogResult.Yes)
-        {
-            OnSaveAll();
-        }
+            return OnSaveAll();
 
         return true;
     }
