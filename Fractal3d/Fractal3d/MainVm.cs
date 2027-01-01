@@ -177,6 +177,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             _IFS_Factory.Dispose();
             _lsystemShaderFactory.Dispose();
             _paramsChangedSubject.Dispose();
+            MovieViewModel?.Stop();
             _movieVmObserver.Dispose();
             _cancelSource.Cancel();
             _cancelSource.Dispose();
@@ -838,6 +839,9 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         _fractalParams.FromY = (float)(_fractalRange.FromY + _selectionRect.Y * height);
         _fractalParams.ToY = (float)(_fractalRange.FromY + (_selectionRect.Y + _selectionRect.Height) * height);
 
+        ParameterViewModel = new ParameterVm(_fractalParams, OnParamsChanged);
+        PublishParamsChanged();
+
         ImageViewModel.ClearRectangle();
         ApplyRectVisibility = Visibility.Collapsed;
     }
@@ -942,7 +946,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
         _movieResult = new MovieResult
         {
-            Params = _movieParams
+            Params = _movieParams with { }
         };
 
         for (int i = 1; i <= nImages; ++i)
@@ -1079,7 +1083,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         var myImageCodecInfo = GetEncoderInfo("image/png");
         if (myImageCodecInfo == null)
         {
-            System.Windows.Forms.MessageBox.Show("Cannot get codex for jpg", "Error");
+            System.Windows.Forms.MessageBox.Show("Cannot get codex for png", "Error");
             return;
         }
         ImageCodecInfo info = myImageCodecInfo;
@@ -1208,7 +1212,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         ClearFractalRange();
 
         _movieResult = movieResult;
-        _movieParams = movieResult.Params;
+        _movieParams = movieResult.Params with { };
         _movieImages = images;
         ClearMovieBitmaps();
 
@@ -1593,8 +1597,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             return;
 
         ShowMovie = true;
-        MovieViewModel.Start(framesPerSecond);
-        _isPlaying = true;
+        _isPlaying = MovieViewModel.Start(framesPerSecond);
     }
 
     public bool CanPlayMovie()

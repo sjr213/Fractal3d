@@ -55,10 +55,10 @@ namespace Fractal3d
             }
         }
 
-        public void Start(int framesPerSecond)
+        public bool Start(int framesPerSecond)
         {
             if (_movieImages.Count < 2 || _isRunning)
-                return;
+                return false;
 
             _isRunning = true;
 
@@ -69,12 +69,17 @@ namespace Fractal3d
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(timeMs) };
             _timer.Tick += TimerTick;
             _timer.Start();
+            return true;
         }
 
         public void Stop()
         {
-            if(_timer != null)
+            if (_timer != null)
+            {
                 _timer.Stop();
+                _timer.Tick -= TimerTick;
+                _timer = null;
+            }
 
             _isRunning = false;
         }
@@ -84,7 +89,7 @@ namespace Fractal3d
             if (_isRunning)
                 return;
 
-            if (currentImageIndex > _movieImages.Count || currentImageIndex < 0)
+            if (currentImageIndex >= _movieImages.Count || currentImageIndex < 0)
                 return;
 
             if (currentImageIndex == _currentImage)
