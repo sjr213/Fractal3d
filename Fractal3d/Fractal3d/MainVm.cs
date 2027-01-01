@@ -477,14 +477,14 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         if (paramsReplaced)
             RebuildParamsViewModels(rebuildParameterVm: false);
 
-        PaletteVisibility = ShaderTypeUtils.UsesPalette(_fractalParams.ShaderType) ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePaletteVisibility();
         if (LightingViewModel != null)
             LightingViewModel.SetFractalParams(_fractalParams);
 
         if (SelectedViewMode == ViewModes.Temp && autoCalculate)
             await Calculate();
 
-        _paramsChangedSubject.OnNext((FractalParams)_fractalParams.Clone());
+        PublishParamsChanged();
     }
 
     private bool CanSaveAll()
@@ -815,6 +815,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
                 _fractalResult = _selectedFractalResult.Result;
                 _fractalParams = _fractalResult.Params != null ? (FractalParams)_fractalResult.Params.Clone() : new FractalParams();
                 RebuildParamsViewModels();
+                PublishParamsChanged();
                 DisplayImage(_fractalResult);
             }
 
@@ -1142,6 +1143,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
         _fractalParams = _fractalResult.Params ?? throw new InvalidOperationException("Fractal parameters was null");
         RebuildParamsViewModels();
+        PublishParamsChanged();
 
         if (_fractalResult.Image == null)
             return;
@@ -1264,6 +1266,18 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         DisplayInfoViewModel = new DisplayInfoVm(_fractalParams.ColorInfo, OnDisplayInfoChanged);
         LightingViewModel = new LightingVm(_fractalParams, OnParamsChanged);
         TransformViewModel = new TransformVm(_fractalParams, OnParamsChanged);
+        UpdatePaletteVisibility();
+    }
+
+    private void UpdatePaletteVisibility()
+    {
+        PaletteVisibility = ShaderTypeUtils.UsesPalette(_fractalParams.ShaderType) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Lets MovieParamVm pick up the current shader type and image size.
+    private void PublishParamsChanged()
+    {
+        _paramsChangedSubject.OnNext((FractalParams)_fractalParams.Clone());
     }
 
     private bool AreFractalParametersValid()
@@ -1561,7 +1575,10 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         }
 
         if (paramsReplaced)
+        {
             RebuildParamsViewModels();
+            PublishParamsChanged();
+        }
     }
 
     #endregion
