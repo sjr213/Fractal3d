@@ -180,6 +180,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             _movieVmObserver.Dispose();
             _cancelSource.Cancel();
             _cancelSource.Dispose();
+            ClearMovieBitmaps();
         }
 
         _isDisposed = true;
@@ -669,22 +670,31 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         string filename = saveFileDialog.FileName;
         string ext = Path.GetExtension(filename);
 
-        var bmp = _fractalResult.Image.GetBitmap(_fractalParams.Palette, _fractalParams.ColorInfo, _fractalParams.AmbientPower);
+        try
+        {
+            using var bmp = _fractalResult.Image.GetBitmap(_fractalParams.Palette, _fractalParams.ColorInfo, _fractalParams.AmbientPower);
 
-        if (string.Compare(ext, ".jpg", StringComparison.OrdinalIgnoreCase) == 0)
-        {
-            SaveAsJpg(bmp, filename);
+            if (string.Compare(ext, ".jpg", StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                SaveAsJpg(bmp, filename);
+            }
+            else if (string.Compare(ext, ".bmp", StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                bmp.Save(filename, ImageFormat.Bmp);
+            }
+            else if (string.Compare(ext, ".png", StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                SaveAsPng(bmp, filename);
+            }
         }
-        else if (string.Compare(ext, ".bmp", StringComparison.OrdinalIgnoreCase) == 0)
+        catch (Exception ex)
         {
-            bmp.Save(filename, ImageFormat.Bmp);
+            System.Windows.Forms.MessageBox.Show(ex.Message, "Cannot save image to file");
         }
-        else if (string.Compare(ext, ".png", StringComparison.OrdinalIgnoreCase) == 0)
+        finally
         {
-            SaveAsPng(bmp, filename);
+            InfoString = string.Empty;
         }
-
-        InfoString = string.Empty;
     }
 
     private async Task OnOpen()
@@ -883,7 +893,6 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
             _isCalculating = true;
             CommandManager.InvalidateRequerySuggested();
-            _movieBitmaps = new List<Bitmap>();
             ProgressVisibility = Visibility.Visible;
             ClearFractalRange();
 
@@ -922,6 +931,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
 
     private async Task CalculateMovie(CancellationToken cancelToken)
     {
+        ClearMovieBitmaps();
         _movieImages = new List<BitmapImage>();
         MovieViewModel.SetImages(_movieImages, _fractalParams);
 
@@ -997,20 +1007,39 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             return;
 
         var bmp = result.Image.GetBitmap(_fractalParams.Palette, _fractalParams.ColorInfo, _fractalParams.AmbientPower);
+        var keepBitmap = false;
 
-        var image = ImageUtil.BitmapToImageSource(bmp);
-        if (SelectedViewMode == ViewModes.Movie)
+        try
         {
-            if (_movieParams.MovieFileType == MovieFileTypes.Full)
+            var image = ImageUtil.BitmapToImageSource(bmp);
+            if (SelectedViewMode == ViewModes.Movie)
             {
-                _movieImages.Add(image);
+                if (_movieParams.MovieFileType == MovieFileTypes.Full)
+                {
+                    _movieImages.Add(image);
+                }
+                else if(_movieParams.MovieFileType == MovieFileTypes.MP4)
+                {
+                    _movieBitmaps.Add(bmp);
+                    keepBitmap = true;
+                }
             }
-            else if(_movieParams.MovieFileType == MovieFileTypes.MP4)
-            {
-                _movieBitmaps.Add(bmp);
-            }
+            ImageViewModel = new ImageVm(_fractalParams, image, SetSelectionRect);
         }
-        ImageViewModel = new ImageVm(_fractalParams, image, SetSelectionRect);
+        finally
+        {
+            // MP4 frames are kept until the movie is saved or replaced; every other bitmap is only needed for the conversion.
+            if (!keepBitmap)
+                bmp.Dispose();
+        }
+    }
+
+    private void ClearMovieBitmaps()
+    {
+        foreach (var bitmap in _movieBitmaps)
+            bitmap.Dispose();
+
+        _movieBitmaps = new List<Bitmap>();
     }
 
     private ImageCodecInfo? GetEncoderInfo(string imageType)
@@ -1117,7 +1146,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         if (_fractalResult.Image == null)
             return;
 
-        var bmp = _fractalResult.Image.GetBitmap(_fractalParams.Palette, _fractalParams.ColorInfo, _fractalParams.AmbientPower);
+        using var bmp = _fractalResult.Image.GetBitmap(_fractalParams.Palette, _fractalParams.ColorInfo, _fractalParams.AmbientPower);
 
         var image = ImageUtil.BitmapToImageSource(bmp);
         ImageViewModel = new ImageVm(_fractalParams, image, SetSelectionRect);
@@ -1158,7 +1187,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
             if (fractalResult.Image == null || fractalResult.Params == null)
                 throw new InvalidOperationException("Movie fractal result was empty");
 
-            var bmp = fractalResult.Image.GetBitmap(fractalResult.Params.Palette, fractalResult.Params.ColorInfo, fractalResult.Params.AmbientPower);
+            using var bmp = fractalResult.Image.GetBitmap(fractalResult.Params.Palette, fractalResult.Params.ColorInfo, fractalResult.Params.AmbientPower);
 
             var image = ImageUtil.BitmapToImageSource(bmp);
             image.Freeze();     // to avoid exception later: Must create DependencySource on same Thread as the DependencyObject.
@@ -1179,6 +1208,7 @@ public sealed class MainVm : ViewModelBase, IDisposable, IMoviePlayer, IObserver
         _movieResult = movieResult;
         _movieParams = movieResult.Params;
         _movieImages = images;
+        ClearMovieBitmaps();
 
         FractalResults.Clear();
         _fractalNumber = 1;

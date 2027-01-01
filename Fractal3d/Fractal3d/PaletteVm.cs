@@ -133,7 +133,7 @@ namespace Fractal3d
 
         private void CreatePaletteImage()
         {
-            var bmp = PaletteImage.CreateBitmapForPalette(_palette, _displayInfo);
+            using var bmp = PaletteImage.CreateBitmapForPalette(_palette, _displayInfo);
             Image = ImageUtil.BitmapToImageSource(bmp);
         }
 
